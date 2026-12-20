@@ -1,4 +1,5 @@
 const ApiError = require("../utils/ApiError");
+const logger = require("../utils/logger");
 
 function notFoundHandler(req, res, next) {
   next(new ApiError(404, "Route not found.", "NOT_FOUND"));
@@ -49,7 +50,11 @@ function errorHandler(err, req, res, next) {
     });
   }
 
-  console.error("Unhandled API error:", err?.message || err);
+  logger.error("Unhandled API error", {
+    requestId: req.requestId,
+    errorName: err?.name,
+    errorMessage: err?.message,
+  });
 
   return res.status(500).json({
     success: false,

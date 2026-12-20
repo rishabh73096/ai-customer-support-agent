@@ -3,12 +3,32 @@ function parsePositiveInt(value, fallback) {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
+function parseNonNegativeInt(value, fallback) {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
+function parseCorsOrigins(rawClientUrl, rawCorsOrigins) {
+  const combined = [rawClientUrl, rawCorsOrigins]
+    .filter(Boolean)
+    .join(",")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return combined.length > 0 ? Array.from(new Set(combined)) : ["http://localhost:3000"];
+}
+
 const env = {
   nodeEnv: process.env.NODE_ENV || "development",
   port: parsePositiveInt(process.env.PORT, 8000),
   clientUrl: process.env.CLIENT_URL || "http://localhost:3000",
+  corsOrigins: parseCorsOrigins(
+    process.env.CLIENT_URL,
+    process.env.CORS_ORIGINS
+  ),
   mongodbUri: process.env.MONGODB_URI || "",
   openaiApiKey: process.env.OPENAI_API_KEY || "",
+  openaiBaseUrl: (process.env.OPENAI_BASE_URL || "").trim(),
   openaiModel: process.env.OPENAI_MODEL || "",
   maxContextMessages: parsePositiveInt(process.env.MAX_CONTEXT_MESSAGES, 20),
   openaiTimeoutMs: parsePositiveInt(process.env.OPENAI_TIMEOUT_MS, 30000),
@@ -16,9 +36,38 @@ const env = {
     process.env.OPENAI_MAX_OUTPUT_TOKENS,
     1024
   ),
+  openaiEmbeddingModel:
+    (process.env.OPENAI_EMBEDDING_MODEL || "").trim() ||
+    "text-embedding-3-small",
+  embeddingDimensions: parsePositiveInt(process.env.EMBEDDING_DIMENSIONS, 1536),
+  ragChunkSize: parsePositiveInt(process.env.RAG_CHUNK_SIZE, 800),
+  ragChunkOverlap: parsePositiveInt(process.env.RAG_CHUNK_OVERLAP, 150),
+  ragTopK: parsePositiveInt(process.env.RAG_TOP_K, 4),
+  ragSimilarityThreshold: (() => {
+    const parsed = Number.parseFloat(process.env.RAG_SIMILARITY_THRESHOLD);
+    return Number.isFinite(parsed) && parsed >= 0 && parsed <= 1 ? parsed : 0.65;
+  })(),
+  vectorIndexName:
+    (process.env.VECTOR_INDEX_NAME || "").trim() || "knowledge_vector_index",
+  jwtAccessSecret: (process.env.JWT_ACCESS_SECRET || "").trim(),
+  jwtRefreshSecret: (process.env.JWT_REFRESH_SECRET || "").trim(),
+  jwtAccessExpiresIn:
+    (process.env.JWT_ACCESS_EXPIRES_IN || "").trim() || "15m",
+  jwtRefreshExpiresIn:
+    (process.env.JWT_REFRESH_EXPIRES_IN || "").trim() || "7d",
+  aiDailyUserRequestLimit: parseNonNegativeInt(
+    process.env.AI_DAILY_USER_REQUEST_LIMIT,
+    100
+  ),
+  aiDailyUserTokenLimit: parseNonNegativeInt(
+    process.env.AI_DAILY_USER_TOKEN_LIMIT,
+    100000
+  ),
+  storageProvider: (process.env.STORAGE_PROVIDER || "local").trim().toLowerCase(),
+  logLevel: (process.env.LOG_LEVEL || "info").trim().toLowerCase(),
 };
 
-function validateStartupEnv() {
+function validateStartupEnv({ strict = env.nodeEnv === "production" } = {}) {
   const missing = [];
   if (
     !env.mongodbUri ||
@@ -27,21 +76,32 @@ function validateStartupEnv() {
   ) {
     missing.push("MONGODB_URI");
   }
-  if (!env.openaiApiKey) {
+  if (!env.openaiApiKey && !env.openaiBaseUrl) {
     missing.push("OPENAI_API_KEY");
   }
   if (!env.openaiModel) {
     missing.push("OPENAI_MODEL");
   }
+  if (!env.jwtAccessSecret) {
+    missing.push("JWT_ACCESS_SECRET");
+  }
+  if (!env.jwtRefreshSecret) {
+    missing.push("JWT_REFRESH_SECRET");
+  }
 
   if (missing.length > 0) {
-    console.warn(
-      `Startup configuration warning — missing or invalid env vars: ${missing.join(", ")}`
-    );
+    const message = `Missing or invalid environment variables: ${missing.join(", ")}`;
+    if (strict) {
+      throw new Error(message);
+    }
+    console.warn(`Startup configuration warning — ${message}`);
   }
+
+  return missing;
 }
 
 module.exports = {
   ...env,
   validateStartupEnv,
+  parseCorsOrigins,
 };

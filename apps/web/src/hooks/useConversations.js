@@ -12,11 +12,11 @@ import {
 } from "@/utils/storage";
 import { generateConversationTitle } from "@/utils/storage";
 
-export function useConversations() {
+export function useConversations({ enabled = true } = {}) {
   const [conversations, setConversations] = useState([]);
   const [activeConversationId, setActiveConversationId] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [isLoadingList, setIsLoadingList] = useState(true);
+  const [isLoadingList, setIsLoadingList] = useState(false);
   const [listError, setListError] = useState(null);
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [conversationError, setConversationError] = useState(null);
@@ -26,6 +26,14 @@ export function useConversations() {
   const detailAbortRef = useRef(null);
 
   const loadConversations = useCallback(async () => {
+    if (!enabled) {
+      setConversations([]);
+      setActiveConversationId(null);
+      setIsLoadingList(false);
+      setListError(null);
+      return;
+    }
+
     listAbortRef.current?.abort();
     const controller = new AbortController();
     listAbortRef.current = controller;
@@ -44,7 +52,7 @@ export function useConversations() {
         setIsLoadingList(false);
       }
     }
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
     let cancelled = false;

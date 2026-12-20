@@ -1,5 +1,6 @@
 const express = require("express");
 const conversationController = require("../controllers/conversation.controller");
+const { authenticate } = require("../middleware/auth.middleware");
 const { apiRateLimiter } = require("../middleware/rateLimiter");
 const {
   listConversationsQuerySchema,
@@ -9,6 +10,7 @@ const {
 
 const router = express.Router();
 
+router.use(authenticate);
 router.use(apiRateLimiter);
 
 router.get(

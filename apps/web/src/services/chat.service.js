@@ -1,4 +1,9 @@
-import { API_BASE_URL, ApiClientError, parseApiError } from "./apiClient";
+import {
+  API_BASE_URL,
+  ApiClientError,
+  authFetch,
+  parseApiError,
+} from "./apiClient";
 import { normalizeMessage } from "./conversation.service";
 
 function parseSseBlock(rawBlock) {
@@ -28,7 +33,7 @@ function parseSseBlock(rawBlock) {
 export async function sendChatMessage({ conversationId, message, signal }) {
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}/chat/message`, {
+    response = await authFetch(`${API_BASE_URL}/chat/message`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -69,7 +74,7 @@ export async function streamChatMessage({
 }) {
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}/chat/stream`, {
+    response = await authFetch(`${API_BASE_URL}/chat/stream`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -84,7 +89,7 @@ export async function streamChatMessage({
   } catch (err) {
     if (err?.name === "AbortError") throw err;
     throw new ApiClientError(
-      "Unable to reach the support server. Please check your connection.",
+      "Cannot reach the support server. Make sure the API is running and try again.",
       { status: 0, code: "NETWORK_ERROR" }
     );
   }

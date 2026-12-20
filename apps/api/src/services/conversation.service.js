@@ -13,22 +13,22 @@ function assertDatabaseReady() {
   }
 }
 
-async function listConversations({ limit = 50 } = {}) {
+async function listConversations({ userId, limit = 50 } = {}) {
   assertDatabaseReady();
-  return Conversation.find()
+  return Conversation.find({ userId })
     .sort({ lastMessageAt: -1, createdAt: -1 })
     .limit(limit)
     .lean();
 }
 
-async function getConversationById(id) {
+async function getConversationById(id, userId) {
   assertDatabaseReady();
-  const conversation = await Conversation.findById(id).lean();
+  const conversation = await Conversation.findOne({ _id: id, userId }).lean();
   if (!conversation) {
     throw new ApiError(404, "Conversation not found.", "CONVERSATION_NOT_FOUND");
   }
 
-  const messages = await Message.find({ conversationId: id })
+  const messages = await Message.find({ conversationId: id, userId })
     .sort({ createdAt: 1 })
     .lean();
 
@@ -38,14 +38,17 @@ async function getConversationById(id) {
   };
 }
 
-async function deleteConversation(id) {
+async function deleteConversation(id, userId) {
   assertDatabaseReady();
-  const conversation = await Conversation.findByIdAndDelete(id).lean();
+  const conversation = await Conversation.findOneAndDelete({
+    _id: id,
+    userId,
+  }).lean();
   if (!conversation) {
     throw new ApiError(404, "Conversation not found.", "CONVERSATION_NOT_FOUND");
   }
 
-  await Message.deleteMany({ conversationId: id });
+  await Message.deleteMany({ conversationId: id, userId });
   return { deletedId: id };
 }
 

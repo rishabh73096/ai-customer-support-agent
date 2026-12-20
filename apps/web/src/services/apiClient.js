@@ -1,3 +1,5 @@
+import { getAccessToken, refreshSession } from "./auth.service";
+
 const rawBaseUrl =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 
@@ -25,4 +27,35 @@ export async function parseApiError(response, fallbackMessage) {
       { status: response.status, code: "NETWORK_ERROR" }
     );
   }
+}
+
+export async function authFetch(url, options = {}) {
+  const token = getAccessToken();
+  const headers = new Headers(options.headers || {});
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  let response = await fetch(url, {
+    ...options,
+    headers,
+    credentials: "include",
+  });
+
+  if (response.status === 401) {
+    const user = await refreshSession();
+    if (user) {
+      const nextToken = getAccessToken();
+      if (nextToken) {
+        headers.set("Authorization", `Bearer ${nextToken}`);
+      }
+      response = await fetch(url, {
+        ...options,
+        headers,
+        credentials: "include",
+      });
+    }
+  }
+
+  return response;
 }

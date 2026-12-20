@@ -2,7 +2,10 @@ const chatService = require("../services/ai/chat.service");
 
 async function postMessage(req, res, next) {
   try {
-    const data = await chatService.sendMessage(req.validatedBody);
+    const data = await chatService.sendMessage({
+      ...req.validatedBody,
+      userId: req.user.id,
+    });
     return res.status(200).json({
       success: true,
       data,
@@ -36,6 +39,7 @@ async function streamMessage(req, res) {
   try {
     await chatService.streamMessage({
       ...req.validatedBody,
+      userId: req.user.id,
       signal: abortController.signal,
       onStart: (data) => writeSseEvent(res, "start", data),
       onDelta: (text) => writeSseEvent(res, "delta", { text }),

@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { AlertCircle, X } from "lucide-react";
 import ChatEmptyState from "./ChatEmptyState";
 import ChatMessage from "./ChatMessage";
 import TypingIndicator from "./TypingIndicator";
 import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
+import { AlertIcon, CloseIcon, RefreshIcon } from "@/components/ui/Icons";
 
 export default function ChatWindow({
   messages,
@@ -21,49 +21,48 @@ export default function ChatWindow({
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, isTyping]);
+  }, [messages, isTyping, error]);
 
   if (isLoadingMessages) {
     return (
-      <div className="flex flex-1 items-center justify-center bg-[#F6F7FB] px-4">
-        <p className="text-sm text-[#6B7280]">Loading conversation...</p>
+      <div className="flex flex-1 items-center justify-center bg-[#F6F7FB] px-4 dark:bg-[#0B0F19]">
+        <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+          Loading conversation...
+        </p>
       </div>
     );
   }
 
   const hasMessages = Array.isArray(messages) && messages.length > 0;
 
-  if (!hasMessages && !isTyping && !error) {
-    return (
-      <div className="flex flex-1 flex-col overflow-y-auto bg-[#F6F7FB]">
-        <ChatEmptyState onSelectPrompt={onSelectPrompt} />
-      </div>
-    );
-  }
-
   return (
-    <div className="flex-1 overflow-y-auto bg-[#F6F7FB] px-4 py-6 sm:px-6">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
-        {hasMessages &&
-          messages.map((message) => (
-            <ChatMessage key={message.id} message={message} />
-          ))}
-
-        {isTyping && <TypingIndicator />}
+    <div className="flex flex-1 flex-col overflow-y-auto bg-[#F6F7FB] px-4 py-4 transition-colors dark:bg-[#0B0F19] sm:px-6">
+      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-3.5">
+        {!hasMessages && !isTyping ? (
+          <ChatEmptyState onSelectPrompt={onSelectPrompt} />
+        ) : (
+          <>
+            {messages.map((message) => (
+              <ChatMessage key={message.id} message={message} />
+            ))}
+            {isTyping && <TypingIndicator />}
+          </>
+        )}
 
         {error && (
           <div
             role="alert"
-            className="flex items-center justify-between gap-3 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-sm text-[#991B1B]"
+            className="mt-auto flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[13px] text-[#991B1B] dark:border-[#7F1D1D] dark:bg-[#2A1215] dark:text-[#FCA5A5]"
           >
-            <div className="flex min-w-0 items-center gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">{error}</span>
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <AlertIcon className="h-4 w-4 shrink-0 text-[#DC2626]" />
+              <span className="break-words">{error}</span>
             </div>
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1">
               {onRetry && (
                 <Button variant="secondary" size="sm" onClick={onRetry}>
-                  Retry
+                  <RefreshIcon className="h-3 w-3" />
+                  <span>Retry</span>
                 </Button>
               )}
               {onDismissError && (
@@ -71,8 +70,9 @@ export default function ChatWindow({
                   label="Dismiss error"
                   size="sm"
                   onClick={onDismissError}
+                  className="text-[#991B1B] hover:bg-[#FEE2E2] hover:text-[#7F1D1D]"
                 >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  <CloseIcon className="h-3.5 w-3.5" />
                 </IconButton>
               )}
             </div>

@@ -11,8 +11,8 @@ const SIZE_CLASSES = {
 };
 
 const VARIANT_CLASSES = {
-  user: "bg-[#E0E7FF] text-[#3730A3]",
-  assistant: "bg-[#4F46E5] text-white",
+  user: "bg-[#DBEAFE] text-[#1E40AF]",
+  assistant: "bg-[#2563EB] text-white",
   neutral: "bg-[#F3F4F6] text-[#374151] border border-[#E5E7EB]",
 };
 

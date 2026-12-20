@@ -1,9 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowUp, Square } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
 import Tooltip from "@/components/ui/Tooltip";
+import { SendArrowIcon, StopSquareIcon } from "@/components/ui/Icons";
 
 const MAX_MESSAGE_LENGTH = 4000;
 
@@ -25,7 +25,7 @@ export default function MessageComposer({
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
   };
 
   const handleChange = (e) => {
@@ -50,7 +50,7 @@ export default function MessageComposer({
   };
 
   return (
-    <div className="border-t border-[#E5E7EB] bg-[#F6F7FB] px-4 py-3 sm:px-6">
+    <div className="border-t border-[#E5E7EB] bg-[#F6F7FB] px-4 py-2.5 transition-colors dark:border-[#1E293B] dark:bg-[#0B0F19] sm:px-6">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -58,7 +58,7 @@ export default function MessageComposer({
         }}
         className="mx-auto w-full max-w-3xl"
       >
-        <div className="flex items-end gap-2 rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 shadow-[0_1px_2px_rgba(16,24,40,0.04)] focus-within:border-[#4F46E5] focus-within:ring-1 focus-within:ring-[#4F46E5]">
+        <div className="flex items-end gap-2 rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] focus-within:border-[#2563EB] focus-within:ring-1 focus-within:ring-[#2563EB] dark:border-[#1E293B] dark:bg-[#13192B]">
           <textarea
             ref={textareaRef}
             rows={1}
@@ -69,7 +69,7 @@ export default function MessageComposer({
             aria-label="Message input"
             maxLength={MAX_MESSAGE_LENGTH}
             disabled={disabled}
-            className="max-h-40 min-h-[24px] flex-1 resize-none bg-transparent text-sm text-[#111827] placeholder-[#9CA3AF] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+            className="max-h-36 min-h-[22px] flex-1 resize-none bg-transparent py-0.5 text-[13px] text-[#111827] placeholder-[#9CA3AF] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:text-[#F3F4F6] dark:placeholder-[#64748B]"
           />
           {isStreaming ? (
             <Tooltip content="Stop generating" position="top">
@@ -80,7 +80,7 @@ export default function MessageComposer({
                 size="sm"
                 onClick={onStop}
               >
-                <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                <StopSquareIcon className="h-3.5 w-3.5" />
               </IconButton>
             </Tooltip>
           ) : (
@@ -92,12 +92,12 @@ export default function MessageComposer({
                 size="sm"
                 disabled={isSendDisabled}
               >
-                <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                <SendArrowIcon className="h-3.5 w-3.5" />
               </IconButton>
             </Tooltip>
           )}
         </div>
-        <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-[#6B7280]">
+        <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-[#6B7280]">
           <span className="flex-1 text-center">
             AI responses may not always be accurate.
           </span>

@@ -3,13 +3,18 @@
 const VARIANT_CLASSES = {
   ghost:
     "bg-transparent text-[#4B5563] hover:bg-[#F3F4F6] hover:text-[#111827] disabled:text-[#D1D5DB] disabled:hover:bg-transparent disabled:cursor-not-allowed",
+  darkGhost:
+    "bg-transparent text-[#94A3B8] hover:bg-[#1E293B] hover:text-white disabled:text-[#475569] disabled:hover:bg-transparent disabled:cursor-not-allowed",
+  darkDanger:
+    "bg-transparent text-[#F87171] hover:bg-[#3B1D24] hover:text-[#FCA5A5] disabled:opacity-50 disabled:cursor-not-allowed",
   outline:
     "bg-white text-[#4B5563] border border-[#E5E7EB] hover:bg-[#F9FAFB] hover:text-[#111827] disabled:text-[#D1D5DB] disabled:cursor-not-allowed",
   primary:
-    "bg-[#4F46E5] text-white hover:bg-[#4338CA] disabled:bg-[#E5E7EB] disabled:text-[#9CA3AF] disabled:cursor-not-allowed",
+    "bg-[#2563EB] text-white hover:bg-[#1D4ED8] disabled:bg-[#E5E7EB] disabled:text-[#9CA3AF] disabled:cursor-not-allowed",
 };
 
 const SIZE_CLASSES = {
+  xs: "h-6 w-6",
   sm: "h-7 w-7",
   md: "h-8 w-8",
 };

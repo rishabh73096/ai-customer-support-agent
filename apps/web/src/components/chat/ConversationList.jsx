@@ -1,7 +1,7 @@
 "use client";
 
 import ConversationItem from "./ConversationItem";
-import Button from "@/components/ui/Button";
+import { RefreshIcon } from "@/components/ui/Icons";
 
 export default function ConversationList({
   conversations,
@@ -25,17 +25,17 @@ export default function ConversationList({
 
   if (error) {
     return (
-      <div className="px-2.5 py-3 text-xs text-[#94A3B8] space-y-2">
-        <p className="text-[#FCA5A5]">{error}</p>
+      <div className="mx-1 rounded-md border border-[#4C1D24] bg-[#24141A] p-3 text-xs space-y-2.5">
+        <p className="leading-relaxed text-[#FCA5A5]">{error}</p>
         {onRetry && (
-          <Button
-            variant="secondary"
-            size="sm"
+          <button
+            type="button"
             onClick={onRetry}
-            className="border-[#2A3147] bg-[#1B2030] text-white hover:bg-[#22283B]"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#334155] bg-[#1E293B] px-2.5 py-1.5 text-xs font-medium text-[#F8FAFC] transition-colors hover:bg-[#334155] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6366F1]"
           >
-            Retry
-          </Button>
+            <RefreshIcon className="h-3 w-3" />
+            <span>Retry</span>
+          </button>
         )}
       </div>
     );

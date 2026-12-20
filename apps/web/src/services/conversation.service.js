@@ -1,4 +1,9 @@
-import { API_BASE_URL, ApiClientError, parseApiError } from "./apiClient";
+import {
+  API_BASE_URL,
+  ApiClientError,
+  authFetch,
+  parseApiError,
+} from "./apiClient";
 import { formatMessageTimestamp } from "@/utils/storage";
 
 export function normalizeMessage(msg) {
@@ -8,6 +13,7 @@ export function normalizeMessage(msg) {
     role: msg.role,
     content: msg.content,
     status: msg.status || "completed",
+    sources: Array.isArray(msg.sources) ? msg.sources : undefined,
     createdAt: msg.createdAt,
     timestamp: msg.createdAt
       ? formatMessageTimestamp(new Date(msg.createdAt))
@@ -31,14 +37,14 @@ export function normalizeConversation(conv) {
 export async function fetchConversations({ signal } = {}) {
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}/conversations`, {
+    response = await authFetch(`${API_BASE_URL}/conversations`, {
       method: "GET",
       signal,
     });
   } catch (err) {
     if (err?.name === "AbortError") throw err;
     throw new ApiClientError(
-      "Unable to connect to the server. Please check your connection.",
+      "Cannot reach the support server. Make sure the API is running and try again.",
       { status: 0, code: "NETWORK_ERROR" }
     );
   }
@@ -55,14 +61,14 @@ export async function fetchConversations({ signal } = {}) {
 export async function fetchConversationById(id, { signal } = {}) {
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}/conversations/${id}`, {
+    response = await authFetch(`${API_BASE_URL}/conversations/${id}`, {
       method: "GET",
       signal,
     });
   } catch (err) {
     if (err?.name === "AbortError") throw err;
     throw new ApiClientError(
-      "Unable to connect to the server. Please check your connection.",
+      "Cannot reach the support server. Make sure the API is running and try again.",
       { status: 0, code: "NETWORK_ERROR" }
     );
   }
@@ -78,14 +84,14 @@ export async function fetchConversationById(id, { signal } = {}) {
 export async function deleteConversationById(id, { signal } = {}) {
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}/conversations/${id}`, {
+    response = await authFetch(`${API_BASE_URL}/conversations/${id}`, {
       method: "DELETE",
       signal,
     });
   } catch (err) {
     if (err?.name === "AbortError") throw err;
     throw new ApiClientError(
-      "Unable to connect to the server. Please check your connection.",
+      "Cannot reach the support server. Make sure the API is running and try again.",
       { status: 0, code: "NETWORK_ERROR" }
     );
   }

@@ -1,8 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Check, MessageSquare, Trash2, X } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
+import {
+  CheckIcon,
+  CloseIcon,
+  ThreadIcon,
+  TrashIcon,
+} from "@/components/ui/Icons";
 
 export default function ConversationItem({
   conversation,
@@ -25,25 +30,28 @@ export default function ConversationItem({
 
   return (
     <div
-      className={`group flex items-center gap-1 rounded-md px-2.5 py-2 text-sm transition-colors ${
+      className={`group flex items-center gap-1 rounded-md px-2 py-1 text-[13px] transition-colors ${
         isActive
-          ? "bg-[#22283B] text-white font-medium"
-          : "text-[#CBD5E1] hover:bg-[#1B2030] hover:text-white"
+          ? "bg-[#1B2640] text-white font-medium"
+          : "text-[#CBD5E1] hover:bg-[#141C2F] hover:text-white"
       }`}
     >
       <button
         type="button"
         onClick={() => onSelect(conversation.id)}
         aria-current={isActive ? "page" : undefined}
-        className="flex min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6366F1] rounded"
+        className="flex min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] rounded py-0.5"
       >
-        <MessageSquare
-          className={`h-4 w-4 shrink-0 ${
-            isActive ? "text-[#818CF8]" : "text-[#64748B] group-hover:text-[#94A3B8]"
+        <ThreadIcon
+          className={`h-3.5 w-3.5 shrink-0 ${
+            isActive
+              ? "text-[#60A5FA]"
+              : "text-[#64748B] group-hover:text-[#94A3B8]"
           }`}
-          aria-hidden="true"
         />
-        <span className="truncate flex-1">{conversation.title}</span>
+        <span className="truncate flex-1 leading-snug">
+          {conversation.title}
+        </span>
       </button>
 
       {onDelete && (
@@ -52,36 +60,37 @@ export default function ConversationItem({
             <>
               <IconButton
                 label="Confirm delete"
-                size="sm"
+                variant="darkDanger"
+                size="xs"
                 onClick={handleConfirmDelete}
-                className="text-[#F87171] hover:bg-[#3B1D24] hover:text-[#FCA5A5]"
               >
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                <CheckIcon className="h-3.5 w-3.5" />
               </IconButton>
               <IconButton
                 label="Cancel delete"
-                size="sm"
+                variant="darkGhost"
+                size="xs"
                 onClick={handleCancelDelete}
-                className="text-[#94A3B8] hover:bg-[#2A3147] hover:text-white"
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <CloseIcon className="h-3.5 w-3.5" />
               </IconButton>
             </>
           ) : (
             <IconButton
               label={`Delete ${conversation.title}`}
-              size="sm"
+              variant="darkGhost"
+              size="xs"
               onClick={(e) => {
                 e.stopPropagation();
                 setIsConfirmingDelete(true);
               }}
-              className={`text-[#94A3B8] hover:bg-[#2A3147] hover:text-white transition-opacity ${
+              className={`transition-opacity ${
                 isActive
                   ? "opacity-100"
                   : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
               }`}
             >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <TrashIcon className="h-3.5 w-3.5" />
             </IconButton>
           )}
         </div>

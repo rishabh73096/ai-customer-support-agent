@@ -1,7 +1,33 @@
 const mongoose = require("mongoose");
 
+const toolExecutionRecordSchema = new mongoose.Schema(
+  {
+    callId: { type: String, required: true },
+    name: { type: String, required: true },
+    status: { type: String, enum: ["completed", "failed"], required: true },
+    summary: { type: String, maxlength: 500 },
+  },
+  { _id: false }
+);
+
+const sourceReferenceSchema = new mongoose.Schema(
+  {
+    documentId: { type: String, required: true },
+    documentName: { type: String, required: true },
+    chunkIndex: { type: Number, required: true },
+    pageNumber: { type: Number, default: null },
+  },
+  { _id: false }
+);
+
 const messageSchema = new mongoose.Schema(
   {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
     conversationId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Conversation",
@@ -24,6 +50,14 @@ const messageSchema = new mongoose.Schema(
       enum: ["completed", "failed"],
       default: "completed",
       index: true,
+    },
+    toolCalls: {
+      type: [toolExecutionRecordSchema],
+      default: undefined,
+    },
+    sources: {
+      type: [sourceReferenceSchema],
+      default: undefined,
     },
   },
   {

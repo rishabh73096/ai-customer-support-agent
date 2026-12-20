@@ -1,4 +1,4 @@
-# Kairo — AI Customer Support Agent
+# Risho — AI Customer Support Agent
 
 A full-stack AI Customer Support Agent built with a **Next.js** frontend, an **Express.js** backend, **MongoDB / Mongoose** persistence, and the **OpenAI Responses API** with real-time Server-Sent Events (SSE) streaming.
 

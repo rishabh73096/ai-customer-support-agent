@@ -1,30 +1,52 @@
 "use client";
 
-import { Menu } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
+import ThemeToggle from "@/components/ui/ThemeToggle";
+import { MenuIcon } from "@/components/ui/Icons";
 
-export default function ChatHeader({ title, onOpenSidebar }) {
+export default function ChatHeader({
+  title,
+  isOffline = false,
+  isDark = false,
+  onToggleTheme,
+  onOpenSidebar,
+}) {
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[#E5E7EB] bg-white px-4 sm:px-6">
-      <div className="flex min-w-0 items-center gap-3">
+    <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#E5E7EB] bg-white px-4 transition-colors dark:border-[#1E293B] dark:bg-[#0F1422] sm:px-5">
+      <div className="flex min-w-0 items-center gap-2.5">
         <IconButton
           label="Open sidebar"
-          size="md"
+          size="sm"
           onClick={onOpenSidebar}
-          className="md:hidden"
+          className="md:hidden dark:text-[#CBD5E1] dark:hover:bg-[#1E293B] dark:hover:text-white"
         >
-          <Menu className="h-5 w-5" aria-hidden="true" />
+          <MenuIcon className="h-4 w-4" />
         </IconButton>
 
-        <h1 className="truncate text-sm font-semibold text-[#111827]">
+        <h1 className="truncate text-[13px] font-semibold text-[#111827] dark:text-[#F3F4F6]">
           {title || "New conversation"}
         </h1>
       </div>
 
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-[#D1FAE5] bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-medium text-[#047857]">
-        <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" aria-hidden="true" />
-        Online
-      </span>
+      <div className="flex shrink-0 items-center gap-2">
+        <ThemeToggle
+          isDark={isDark}
+          onToggle={onToggleTheme}
+          variant="header"
+        />
+
+        {isOffline ? (
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 text-[11px] font-medium text-[#B45309] dark:border-[#78350F] dark:bg-[#451A03]/60 dark:text-[#FCD34D]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#F59E0B]" aria-hidden="true" />
+            Offline
+          </span>
+        ) : (
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-[#D1FAE5] bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-medium text-[#047857] dark:border-[#065F46] dark:bg-[#064E3B]/50 dark:text-[#6EE7B7]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" aria-hidden="true" />
+            Online
+          </span>
+        )}
+      </div>
     </header>
   );
 }

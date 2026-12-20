@@ -2,9 +2,10 @@ const conversationService = require("../services/conversation.service");
 
 async function list(req, res, next) {
   try {
-    const data = await conversationService.listConversations(
-      req.validatedQuery
-    );
+    const data = await conversationService.listConversations({
+      userId: req.user.id,
+      ...req.validatedQuery,
+    });
     return res.status(200).json({
       success: true,
       data,
@@ -16,7 +17,10 @@ async function list(req, res, next) {
 
 async function getById(req, res, next) {
   try {
-    const data = await conversationService.getConversationById(req.params.id);
+    const data = await conversationService.getConversationById(
+      req.params.id,
+      req.user.id
+    );
     return res.status(200).json({
       success: true,
       data,
@@ -28,7 +32,10 @@ async function getById(req, res, next) {
 
 async function remove(req, res, next) {
   try {
-    const data = await conversationService.deleteConversation(req.params.id);
+    const data = await conversationService.deleteConversation(
+      req.params.id,
+      req.user.id
+    );
     return res.status(200).json({
       success: true,
       data,

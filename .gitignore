@@ -4,6 +4,7 @@ out/
 build/
 .DS_Store
 *.log
+apps/api/uploads/
 
 .env
 .env.local

@@ -1,17 +1,23 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import AppSidebar from "./AppSidebar";
 import ChatHeader from "./ChatHeader";
 import ChatWindow from "@/components/chat/ChatWindow";
 import MessageComposer from "@/components/chat/MessageComposer";
 import SupportLanding from "@/components/landing/SupportLanding";
+import { useAuth } from "@/context/AuthContext";
 import { useConversations } from "@/hooks/useConversations";
 import { useChat } from "@/hooks/useChat";
+import { useTheme } from "@/hooks/useTheme";
 
 export default function ChatLayout() {
+  const router = useRouter();
+  const { user, isAuthenticated, isAuthLoading, logout } = useAuth();
   const [view, setView] = useState("landing");
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const { isDark, toggleTheme } = useTheme();
 
   const {
     filteredConversations,
@@ -34,7 +40,7 @@ export default function ChatLayout() {
     updateMessageContent,
     finalizeAssistantMessage,
     removeMessageById,
-  } = useConversations();
+  } = useConversations({ enabled: isAuthenticated });
 
   const {
     isStreaming,
@@ -75,66 +81,110 @@ export default function ChatLayout() {
   };
 
   const handleLandingSearch = (query) => {
+    if (!isAuthenticated && !isAuthLoading) {
+      router.push("/login");
+      return;
+    }
     clearChatError();
     createNewConversation();
     setView("chat");
     sendMessage(query, { forceNew: true });
   };
 
-  const activeError = chatError?.message || conversationError || null;
+  const handleOpenChat = () => {
+    if (!isAuthenticated && !isAuthLoading) {
+      router.push("/login");
+      return;
+    }
+    setView("chat");
+  };
 
-  if (view === "landing") {
-    return (
-      <SupportLanding
-        onSearchSubmit={handleLandingSearch}
-        onOpenChat={() => setView("chat")}
-      />
-    );
-  }
+  const handleLogout = async () => {
+    await logout();
+    createNewConversation();
+    setView("landing");
+  };
+
+  const activeError = chatError?.message || conversationError || null;
+  const isLanding = view === "landing" || !isAuthenticated;
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-[#F6F7FB] text-[#111827]">
-      <AppSidebar
-        conversations={filteredConversations}
-        activeConversationId={activeConversationId}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        onSelectConversation={handleSelectConversation}
-        onDeleteConversation={deleteConversation}
-        onNewChat={handleNewChat}
-        isLoadingList={isLoadingList}
-        listError={listError}
-        onRetryLoad={reloadConversations}
-        legacyLocalCount={legacyLocalCount}
-        onClearLegacyData={clearLegacyLocalData}
-        onGoHome={() => setView("landing")}
-        isOpen={isSidebarOpen}
-        onClose={() => setIsSidebarOpen(false)}
-      />
+    <div className="relative h-dvh w-full overflow-hidden bg-[#F6F7FB] text-[#111827] dark:bg-[#0B0F19] dark:text-[#F3F4F6]">
+      {/* Landing View Layer */}
+      <div
+        aria-hidden={!isLanding}
+        className={`absolute inset-0 z-20 transition-all duration-300 ease-out ${
+          isLanding
+            ? "opacity-100 translate-y-0"
+            : "pointer-events-none opacity-0 -translate-y-3"
+        }`}
+      >
+        <SupportLanding
+          onSearchSubmit={handleLandingSearch}
+          onOpenChat={handleOpenChat}
+          isAuthenticated={isAuthenticated}
+          userRole={user?.role}
+          isDark={isDark}
+          onToggleTheme={toggleTheme}
+        />
+      </div>
 
-      <main className="flex min-w-0 flex-1 flex-col bg-[#F6F7FB]">
-        <ChatHeader
-          title={activeConversation?.title}
-          onOpenSidebar={() => setIsSidebarOpen(true)}
+      {/* Chat Workspace Layer (protected) */}
+      <div
+        aria-hidden={isLanding}
+        className={`absolute inset-0 z-10 flex h-full w-full transition-all duration-300 ease-out ${
+          isLanding
+            ? "pointer-events-none opacity-0 scale-[0.99]"
+            : "opacity-100 scale-100"
+        }`}
+      >
+        <AppSidebar
+          conversations={filteredConversations}
+          activeConversationId={activeConversationId}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          onSelectConversation={handleSelectConversation}
+          onDeleteConversation={deleteConversation}
+          onNewChat={handleNewChat}
+          isLoadingList={isLoadingList}
+          listError={listError}
+          onRetryLoad={reloadConversations}
+          legacyLocalCount={legacyLocalCount}
+          onClearLegacyData={clearLegacyLocalData}
+          user={user}
+          onLogout={handleLogout}
+          onGoHome={() => setView("landing")}
+          isOpen={isSidebarOpen}
+          onClose={() => setIsSidebarOpen(false)}
         />
 
-        <ChatWindow
-          messages={displayedMessages}
-          isTyping={isTyping}
-          isLoadingMessages={isLoadingMessages}
-          error={activeError}
-          onRetry={chatError?.retryText ? retryLastMessage : undefined}
-          onDismissError={chatError ? clearChatError : undefined}
-          onSelectPrompt={sendMessage}
-        />
+        <main className="flex min-w-0 flex-1 flex-col bg-[#F6F7FB] dark:bg-[#0B0F19]">
+          <ChatHeader
+            title={activeConversation?.title}
+            isOffline={Boolean(listError)}
+            isDark={isDark}
+            onToggleTheme={toggleTheme}
+            onOpenSidebar={() => setIsSidebarOpen(true)}
+          />
 
-        <MessageComposer
-          onSend={sendMessage}
-          onStop={stopStreaming}
-          isStreaming={isStreaming}
-          disabled={isLoadingMessages}
-        />
-      </main>
+          <ChatWindow
+            messages={displayedMessages}
+            isTyping={isTyping}
+            isLoadingMessages={isLoadingMessages}
+            error={activeError}
+            onRetry={chatError?.retryText ? retryLastMessage : undefined}
+            onDismissError={chatError ? clearChatError : undefined}
+            onSelectPrompt={sendMessage}
+          />
+
+          <MessageComposer
+            onSend={sendMessage}
+            onStop={stopStreaming}
+            isStreaming={isStreaming}
+            disabled={isLoadingMessages}
+          />
+        </main>
+      </div>
     </div>
   );
 }

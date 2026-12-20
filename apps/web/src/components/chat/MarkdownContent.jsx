@@ -30,14 +30,14 @@ function renderInlineMarkdown(text, keyPrefix) {
       tokens.push(
         <code
           key={key}
-          className="rounded bg-[#F3F4F6] px-1.5 py-0.5 font-mono text-[13px] text-[#111827] border border-[#E5E7EB]"
+          className="rounded bg-[#F3F4F6] px-1.5 py-0.5 font-mono text-[12px] text-[#111827] border border-[#E5E7EB] dark:bg-[#1E293B] dark:text-[#E2E8F0] dark:border-[#334155]"
         >
           {token.slice(1, -1)}
         </code>
       );
     } else if (token.startsWith("**") && token.endsWith("**")) {
       tokens.push(
-        <strong key={key} className="font-semibold text-[#111827]">
+        <strong key={key} className="font-semibold text-[#111827] dark:text-white">
           {token.slice(2, -2)}
         </strong>
       );
@@ -164,20 +164,20 @@ export default function MarkdownContent({ content }) {
   const blocks = parseBlocks(content);
 
   return (
-    <div className="space-y-2.5 text-sm leading-relaxed text-[#111827] break-words">
+    <div className="space-y-2 text-[13px] leading-relaxed text-[#111827] dark:text-[#E5E7EB] break-words">
       {blocks.map((block, index) => {
         if (block.type === "code") {
           return (
             <div
               key={index}
-              className="overflow-hidden rounded-md border border-[#E5E7EB] bg-[#F3F4F6]"
+              className="overflow-hidden rounded-md border border-[#E5E7EB] bg-[#F3F4F6] dark:border-[#1E293B] dark:bg-[#0D1321]"
             >
               {block.lang && (
-                <div className="border-b border-[#E5E7EB] bg-[#FAFAFA] px-3 py-1 font-mono text-[11px] text-[#6B7280]">
+                <div className="border-b border-[#E5E7EB] bg-[#FAFAFA] px-3 py-1 font-mono text-[11px] text-[#6B7280] dark:border-[#1E293B] dark:bg-[#13192B] dark:text-[#94A3B8]">
                   {block.lang}
                 </div>
               )}
-              <pre className="overflow-x-auto p-3 font-mono text-xs leading-relaxed text-[#111827]">
+              <pre className="overflow-x-auto p-3 font-mono text-xs leading-relaxed text-[#111827] dark:text-[#E2E8F0]">
                 <code>{block.content}</code>
               </pre>
             </div>
@@ -187,12 +187,12 @@ export default function MarkdownContent({ content }) {
         if (block.type === "heading") {
           const sizeClass =
             block.level === 1
-              ? "text-base font-semibold"
+              ? "text-[15px] font-semibold"
               : block.level === 2
-                ? "text-[15px] font-semibold"
-                : "text-sm font-semibold";
+                ? "text-sm font-semibold"
+                : "text-[13px] font-semibold";
           return (
-            <p key={index} className={`${sizeClass} text-[#111827] pt-1`}>
+            <p key={index} className={`${sizeClass} text-[#111827] dark:text-white pt-1`}>
               {renderInlineMarkdown(block.content, `h-${index}`)}
             </p>
           );
