@@ -45,7 +45,11 @@ function normalizeOpenAIError(error) {
     );
   }
   if (status >= 400 && status < 500) {
-    return new ApiError(502, "AI provider rejected the request.", "AI_BAD_REQUEST");
+    return new ApiError(
+      502,
+      "Your request could not be processed by the AI service. Please rephrase your support question and try again.",
+      "AI_BAD_REQUEST"
+    );
   }
 
   return new ApiError(
@@ -225,6 +229,9 @@ async function* streamWithChatCompletions({
           }
           const entry = toolCallMap.get(idx);
           if (tcDelta.id) entry.id = tcDelta.id;
+          if (tcDelta.extra_content) {
+            entry.extra_content = tcDelta.extra_content;
+          }
           if (tcDelta.function?.name) {
             entry.function.name += tcDelta.function.name;
           }

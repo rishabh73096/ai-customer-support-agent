@@ -172,6 +172,7 @@ export default function ChatLayout() {
             isTyping={isTyping}
             isLoadingMessages={isLoadingMessages}
             error={activeError}
+            errorCode={chatError?.code || null}
             onRetry={chatError?.retryText ? retryLastMessage : undefined}
             onDismissError={chatError ? clearChatError : undefined}
             onSelectPrompt={sendMessage}

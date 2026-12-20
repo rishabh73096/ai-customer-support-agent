@@ -144,6 +144,7 @@ export function useChat({
         }
 
         setChatError({
+          code: err?.code || null,
           message:
             err?.message || "Failed to get a response. Please try again.",
           retryText: content,

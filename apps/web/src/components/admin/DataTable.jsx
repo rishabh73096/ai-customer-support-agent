@@ -56,7 +56,7 @@ export default function DataTable({
                   {columns.map((col) => (
                     <td
                       key={col.key}
-                      className="px-3.5 py-2.5 align-middle text-[#111827] dark:text-[#E2E8F0]"
+                      className="px-3.5 py-2 align-middle text-xs text-[#111827] dark:text-[#E2E8F0]"
                     >
                       {col.render ? col.render(row) : row[col.key]}
                     </td>

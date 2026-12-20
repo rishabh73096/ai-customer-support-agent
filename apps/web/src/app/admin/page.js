@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import AdminShell from "@/components/admin/AdminShell";
-import StatCard from "@/components/admin/StatCard";
+import StatStrip from "@/components/admin/StatStrip";
 import StatusBadge from "@/components/admin/StatusBadge";
 import DataTable from "@/components/admin/DataTable";
 import SlideOverDrawer from "@/components/admin/SlideOverDrawer";
@@ -46,32 +47,29 @@ export default function AdminDashboardPage() {
   ).map(([label, value]) => ({ label, value }));
 
   return (
-    <AdminShell title="Dashboard Overview">
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="flex flex-wrap items-end gap-2">
-            <div>
-              <label className="block text-[11px] font-medium text-[#6B7280] dark:text-[#94A3B8]">
-                From
-              </label>
-              <input
-                type="date"
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-                className="mt-1 h-8 rounded-md border border-[#E5E7EB] bg-white px-2.5 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-medium text-[#6B7280] dark:text-[#94A3B8]">
-                To
-              </label>
-              <input
-                type="date"
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-                className="mt-1 h-8 rounded-md border border-[#E5E7EB] bg-white px-2.5 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
-              />
-            </div>
+    <AdminShell title="Support Operations Overview">
+      <div className="space-y-4">
+        {/* Compact Filter Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="text-[11px] font-medium text-[#6B7280] dark:text-[#94A3B8]">
+              Date Range
+            </label>
+            <input
+              type="date"
+              aria-label="From date"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+              className="h-8 rounded-md border border-[#E5E7EB] bg-white px-2.5 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
+            />
+            <span className="text-xs text-[#9CA3AF]">–</span>
+            <input
+              type="date"
+              aria-label="To date"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+              className="h-8 rounded-md border border-[#E5E7EB] bg-white px-2.5 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
+            />
             {(from || to) && (
               <Button
                 variant="secondary"
@@ -96,65 +94,90 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        {/* Symmetrical 4x2 grid on desktop, 2x4 on tablet, 1-col on mobile */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard
-            label="Total Users"
-            value={isLoading ? "..." : metrics.totalUsers}
-          />
-          <StatCard
-            label="Active Users"
-            value={isLoading ? "..." : metrics.activeUsers}
-          />
-          <StatCard
-            label="Conversations"
-            value={isLoading ? "..." : metrics.totalConversations}
-          />
-          <StatCard
-            label="Open Tickets"
-            value={isLoading ? "..." : metrics.openTickets}
-            sublabel={`of ${metrics.totalTickets ?? 0} total`}
-          />
-          <StatCard
-            label="Resolved Tickets"
-            value={isLoading ? "..." : metrics.resolvedTickets}
-          />
-          <StatCard
-            label="AI Requests"
-            value={isLoading ? "..." : metrics.totalAiRequests}
-          />
-          <StatCard
-            label="Tokens Consumed"
-            value={
-              isLoading
-                ? "..."
-                : metrics.totalTokens !== null
-                  ? metrics.totalTokens?.toLocaleString()
-                  : "Unavailable"
-            }
-            sublabel="Provider-reported"
-          />
-          <StatCard
-            label="Est. AI Cost"
-            value={
-              isLoading
-                ? "..."
-                : metrics.estimatedCostUsd !== null
-                  ? `$${metrics.estimatedCostUsd}`
-                  : "Not configured"
-            }
-            sublabel="Estimated from Settings"
-          />
+        {/* Primary Operational Strip */}
+        <StatStrip
+          items={[
+            {
+              label: "Open Tickets",
+              value: isLoading ? "..." : metrics.openTickets,
+              sublabel: `of ${metrics.totalTickets ?? 0} total`,
+              dotColor: "#F59E0B",
+            },
+            {
+              label: "Conversations",
+              value: isLoading ? "..." : metrics.totalConversations,
+              sublabel: "Customer threads",
+              dotColor: "#2563EB",
+            },
+            {
+              label: "Active Users",
+              value: isLoading ? "..." : metrics.activeUsers,
+              sublabel: `of ${metrics.totalUsers ?? 0} registered`,
+              dotColor: "#10B981",
+            },
+            {
+              label: "AI Requests",
+              value: isLoading ? "..." : metrics.totalAiRequests,
+              sublabel: "Chat, stream & embeddings",
+              dotColor: "#6366F1",
+            },
+          ]}
+        />
+
+        {/* Secondary Compact Summary Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E5E7EB] bg-white px-4 py-2.5 text-xs dark:border-[#1E293B] dark:bg-[#13192B]">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5">
+            <span>
+              <span className="text-[#6B7280] dark:text-[#94A3B8]">
+                Resolved Tickets:{" "}
+              </span>
+              <span className="font-semibold tabular-nums">
+                {isLoading ? "..." : metrics.resolvedTickets ?? 0}
+              </span>
+            </span>
+            <span>
+              <span className="text-[#6B7280] dark:text-[#94A3B8]">
+                Tokens Consumed:{" "}
+              </span>
+              <span className="font-semibold tabular-nums">
+                {isLoading
+                  ? "..."
+                  : metrics.totalTokens !== null
+                    ? metrics.totalTokens?.toLocaleString()
+                    : "Unavailable"}
+              </span>
+            </span>
+            <span>
+              <span className="text-[#6B7280] dark:text-[#94A3B8]">
+                Est. AI Cost:{" "}
+              </span>
+              <span className="font-semibold tabular-nums">
+                {isLoading
+                  ? "..."
+                  : metrics.estimatedCostUsd !== null
+                    ? `$${metrics.estimatedCostUsd}`
+                    : "Not configured"}
+              </span>
+            </span>
+          </div>
+          <Link
+            href="/admin/analytics"
+            className="text-[11px] font-medium text-[#2563EB] hover:underline dark:text-[#60A5FA]"
+          >
+            View AI Analytics →
+          </Link>
         </div>
 
-        {/* Visual Charts Row */}
-        <div className="grid gap-4 lg:grid-cols-2">
-          <BarTrendChart
-            title="AI Usage Trends (Daily Requests)"
-            data={data?.usageTrends || []}
-            valueKey="requests"
-            emptyText="No AI usage data recorded yet."
-          />
+        {/* Asymmetric Operational Charts (2/3 Trend + 1/3 Status Breakdown) */}
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div className="lg:col-span-2">
+            <BarTrendChart
+              title="AI Request Volume (Daily)"
+              data={data?.usageTrends || []}
+              valueKey="requests"
+              emptyText="No AI usage data recorded yet."
+            />
+          </div>
           <DonutBreakdownChart
             title="Ticket Status Breakdown"
             items={ticketChartItems}
@@ -162,21 +185,34 @@ export default function AdminDashboardPage() {
           />
         </div>
 
-        {/* Recent Activity & Recent Conversations Tables */}
+        {/* Support Queue & Audit Tables */}
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="space-y-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] dark:text-[#94A3B8]">
-              Recent Conversations
-            </h2>
+            <div className="flex items-center justify-between">
+              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] dark:text-[#94A3B8]">
+                Recent Support Tickets
+              </h2>
+              <Link
+                href="/admin/tickets"
+                className="text-[11px] font-medium text-[#2563EB] hover:underline dark:text-[#60A5FA]"
+              >
+                Manage all →
+              </Link>
+            </div>
             <DataTable
               columns={[
                 {
-                  key: "title",
-                  label: "Title",
+                  key: "ticketId",
+                  label: "Ticket",
                   render: (r) => (
-                    <span className="block max-w-[200px] truncate font-medium">
-                      {r.title}
-                    </span>
+                    <div>
+                      <span className="font-mono text-[11px] font-semibold">
+                        {r.ticketId}
+                      </span>
+                      <p className="max-w-[190px] truncate text-xs">
+                        {r.subject}
+                      </p>
+                    </div>
                   ),
                 },
                 {
@@ -193,7 +229,7 @@ export default function AdminDashboardPage() {
                       size="sm"
                       onClick={(e) => {
                         e.stopPropagation();
-                        setDrawerItem({ type: "conversation", item: r });
+                        setDrawerItem({ type: "ticket", item: r });
                       }}
                     >
                       Inspect
@@ -201,16 +237,25 @@ export default function AdminDashboardPage() {
                   ),
                 },
               ]}
-              rows={data?.recentConversations || []}
+              rows={data?.recentTickets || []}
+              onRowClick={(r) => setDrawerItem({ type: "ticket", item: r })}
               isLoading={isLoading}
-              emptyMessage="No conversations yet."
+              emptyMessage="No support tickets yet."
             />
           </div>
 
           <div className="space-y-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] dark:text-[#94A3B8]">
-              Recent Admin Activity
-            </h2>
+            <div className="flex items-center justify-between">
+              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] dark:text-[#94A3B8]">
+                Recent Admin Activity
+              </h2>
+              <Link
+                href="/admin/activity-logs"
+                className="text-[11px] font-medium text-[#2563EB] hover:underline dark:text-[#60A5FA]"
+              >
+                View logs →
+              </Link>
+            </div>
             <DataTable
               columns={[
                 {
@@ -237,6 +282,7 @@ export default function AdminDashboardPage() {
                 },
               ]}
               rows={data?.recentActivity || []}
+              onRowClick={(r) => setDrawerItem({ type: "activity", item: r })}
               isLoading={isLoading}
               emptyMessage="No administrative activity recorded."
             />
@@ -247,13 +293,13 @@ export default function AdminDashboardPage() {
       <SlideOverDrawer
         isOpen={Boolean(drawerItem)}
         title={
-          drawerItem?.type === "conversation"
-            ? drawerItem.item.title
+          drawerItem?.type === "ticket"
+            ? `${drawerItem.item.ticketId} — ${drawerItem.item.subject}`
             : drawerItem?.item?.action || "Activity Detail"
         }
         subtitle={
-          drawerItem?.type === "conversation"
-            ? `Owner: ${drawerItem.item.userId?.email || "—"}`
+          drawerItem?.type === "ticket"
+            ? `Customer: ${drawerItem.item.userId?.email || "—"}`
             : `Target: ${drawerItem?.item?.targetType} (${drawerItem?.item?.targetId})`
         }
         onClose={() => setDrawerItem(null)}

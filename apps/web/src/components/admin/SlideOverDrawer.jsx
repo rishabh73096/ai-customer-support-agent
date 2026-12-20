@@ -32,7 +32,7 @@ export default function SlideOverDrawer({
       />
 
       {/* Right-side panel */}
-      <aside className="relative z-50 flex h-full w-full max-w-md flex-col border-l border-[#E5E7EB] bg-white shadow-xl dark:border-[#1E293B] dark:bg-[#0F1422] sm:max-w-lg">
+      <aside className="relative z-50 flex h-full w-full max-w-md flex-col border-l border-[#E5E7EB] bg-white dark:border-[#1E293B] dark:bg-[#0F1422] sm:max-w-lg">
         <div className="flex items-start justify-between gap-3 border-b border-[#E5E7EB] px-4 py-3.5 dark:border-[#1E293B] sm:px-5">
           <div className="min-w-0">
             <h2 className="truncate text-sm font-semibold text-[#111827] dark:text-white">

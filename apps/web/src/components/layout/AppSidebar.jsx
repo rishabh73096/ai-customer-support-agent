@@ -176,6 +176,12 @@ export default function AppSidebar({
             >
               Docs
             </Link>
+            <Link
+              href="/settings"
+              className="rounded px-2 py-1 text-[11px] font-medium text-[#94A3B8] hover:bg-[#1E293B] hover:text-white"
+            >
+              Settings
+            </Link>
             {onLogout && (
               <button
                 type="button"

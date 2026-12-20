@@ -9,36 +9,80 @@ import ThemeToggle from "@/components/ui/ThemeToggle";
 import IconButton from "@/components/ui/IconButton";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import {
+  AlertIcon,
   CloseIcon,
   RishoMarkIcon,
   MenuIcon,
+  RefreshIcon,
+  SettingsIcon,
+  ThreadIcon,
+  UserProfileIcon,
 } from "@/components/ui/Icons";
 
-const NAV_ITEMS = [
-  { href: "/admin", label: "Overview", roles: ["admin", "support_agent"] },
-  { href: "/admin/users", label: "Users", roles: ["admin"] },
+const NAV_GROUPS = [
   {
-    href: "/admin/conversations",
-    label: "Conversations",
-    roles: ["admin", "support_agent"],
+    group: "Operations",
+    items: [
+      {
+        href: "/admin",
+        label: "Overview",
+        icon: RishoMarkIcon,
+        roles: ["admin", "support_agent"],
+      },
+      {
+        href: "/admin/conversations",
+        label: "Conversations",
+        icon: ThreadIcon,
+        roles: ["admin", "support_agent"],
+      },
+      {
+        href: "/admin/tickets",
+        label: "Tickets",
+        icon: AlertIcon,
+        roles: ["admin", "support_agent"],
+      },
+    ],
   },
   {
-    href: "/admin/tickets",
-    label: "Tickets",
-    roles: ["admin", "support_agent"],
+    group: "Knowledge & AI",
+    items: [
+      {
+        href: "/admin/knowledge",
+        label: "Knowledge Base",
+        icon: ThreadIcon,
+        roles: ["admin", "support_agent"],
+      },
+      {
+        href: "/admin/analytics",
+        label: "AI Analytics",
+        icon: RefreshIcon,
+        roles: ["admin"],
+      },
+    ],
   },
   {
-    href: "/admin/knowledge",
-    label: "Knowledge Base",
-    roles: ["admin", "support_agent"],
+    group: "Administration",
+    items: [
+      {
+        href: "/admin/users",
+        label: "Users",
+        icon: UserProfileIcon,
+        roles: ["admin"],
+      },
+      {
+        href: "/admin/activity-logs",
+        label: "Activity Logs",
+        icon: AlertIcon,
+        roles: ["admin"],
+      },
+      {
+        href: "/admin/settings",
+        label: "Settings",
+        icon: SettingsIcon,
+        roles: ["admin"],
+      },
+    ],
   },
-  { href: "/admin/analytics", label: "AI Analytics", roles: ["admin"] },
-  {
-    href: "/admin/activity-logs",
-    label: "Activity Logs",
-    roles: ["admin"],
-  },
-  { href: "/admin/settings", label: "Settings", roles: ["admin"] },
 ];
 
 export default function AdminShell({
@@ -99,7 +143,8 @@ export default function AdminShell({
           Admin Permission Required
         </h1>
         <p className="max-w-sm text-xs text-[#6B7280] dark:text-[#94A3B8]">
-          This page is restricted to administrators. Your role ({user.role.replace("_", " ")}) does not have access.
+          This page is restricted to administrators. Your role (
+          {user.role.replace("_", " ")}) does not have access.
         </p>
         <Link
           href="/admin"
@@ -110,10 +155,6 @@ export default function AdminShell({
       </div>
     );
   }
-
-  const visibleNav = NAV_ITEMS.filter((item) =>
-    item.roles.includes(user.role)
-  );
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-[#F6F7FB] text-[#111827] dark:bg-[#0B0F19] dark:text-[#F3F4F6]">
@@ -157,29 +198,53 @@ export default function AdminShell({
           </IconButton>
         </div>
 
-        <nav className="flex-1 overflow-y-auto p-2 space-y-0.5">
-          {visibleNav.map((item) => {
-            const active = pathname === item.href;
+        <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-4">
+          {NAV_GROUPS.map((section) => {
+            const visibleItems = section.items.filter((item) =>
+              item.roles.includes(user.role)
+            );
+            if (visibleItems.length === 0) return null;
+
             return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setSidebarOpen(false)}
-                className={`block rounded-md px-2.5 py-1.5 text-[13px] transition-colors ${
-                  active
-                    ? "bg-[#1B2640] text-white font-medium"
-                    : "text-[#CBD5E1] hover:bg-[#141C2F] hover:text-white"
-                }`}
-              >
-                {item.label}
-              </Link>
+              <div key={section.group}>
+                <p className="px-2 pb-1 text-[10px] font-medium uppercase tracking-wider text-[#64748B]">
+                  {section.group}
+                </p>
+                <div className="space-y-0.5">
+                  {visibleItems.map((item) => {
+                    const active = pathname === item.href;
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setSidebarOpen(false)}
+                        className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-[12px] transition-colors ${
+                          active
+                            ? "bg-[#1B2640] text-white font-medium"
+                            : "text-[#CBD5E1] hover:bg-[#141C2F] hover:text-white"
+                        }`}
+                      >
+                        <Icon
+                          className={`h-3.5 w-3.5 shrink-0 ${
+                            active ? "text-[#60A5FA]" : "text-[#64748B]"
+                          }`}
+                        />
+                        <span className="truncate">{item.label}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
             );
           })}
         </nav>
 
         <div className="border-t border-[#1C253B] px-3.5 py-3 pb-5 md:pb-3 text-xs space-y-2">
           <div className="truncate">
-            <p className="truncate font-medium text-white">{user.name}</p>
+            <p className="truncate text-xs font-medium text-white">
+              {user.name}
+            </p>
             <p className="truncate text-[10px] text-[#94A3B8]">{user.email}</p>
           </div>
           <div className="flex items-center justify-between gap-2">

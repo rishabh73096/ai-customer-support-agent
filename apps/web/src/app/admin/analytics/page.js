@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import AdminShell from "@/components/admin/AdminShell";
-import StatCard from "@/components/admin/StatCard";
+import StatStrip from "@/components/admin/StatStrip";
 import DataTable from "@/components/admin/DataTable";
 import SlideOverDrawer from "@/components/admin/SlideOverDrawer";
 import {
+  AreaTrendChart,
   BarTrendChart,
   DonutBreakdownChart,
 } from "@/components/admin/AdminCharts";
@@ -96,38 +97,55 @@ export default function AdminAnalyticsPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <StatCard label="Total Requests" value={summary.totalRequests ?? 0} />
-          <StatCard label="Failed Requests" value={summary.failedRequests ?? 0} />
-          <StatCard
-            label="Total Tokens"
-            value={
-              summary.totalTokens !== null
-                ? summary.totalTokens?.toLocaleString()
-                : "Unavailable"
-            }
-          />
-          <StatCard
-            label="Est. Cost (USD)"
-            value={
-              summary.estimatedCostUsd !== null
-                ? `$${summary.estimatedCostUsd}`
-                : "Not configured"
-            }
-          />
-          <StatCard label="RAG Queries" value={summary.ragQueries ?? 0} />
-          <StatCard
-            label="Tool Failures"
-            value={summary.totalToolFailures ?? 0}
-          />
-        </div>
+        <StatStrip
+          items={[
+            {
+              label: "Total Requests",
+              value: summary.totalRequests ?? 0,
+              dotColor: "#2563EB",
+            },
+            {
+              label: "Failed Requests",
+              value: summary.failedRequests ?? 0,
+              dotColor: "#EF4444",
+            },
+            {
+              label: "Total Tokens",
+              value:
+                summary.totalTokens !== null
+                  ? summary.totalTokens?.toLocaleString()
+                  : "—",
+              sublabel:
+                summary.totalTokens === null
+                  ? "No token data yet"
+                  : "Provider-reported",
+            },
+            {
+              label: "Est. Cost (USD)",
+              value:
+                summary.estimatedCostUsd !== null
+                  ? `$${summary.estimatedCostUsd}`
+                  : "—",
+              sublabel:
+                summary.estimatedCostUsd === null
+                  ? "Configure in Settings"
+                  : "From model pricing",
+            },
+          ]}
+        />
 
-        <div className="grid gap-4 lg:grid-cols-2">
-          <BarTrendChart
+        <div className="grid gap-4 lg:grid-cols-3">
+          <AreaTrendChart
             title="Daily Token Usage"
             data={data?.byDay || []}
             valueKey="tokens"
             emptyText="No daily token usage recorded."
+          />
+          <BarTrendChart
+            title="Daily Request Volume"
+            data={data?.byDay || []}
+            valueKey="requests"
+            emptyText="No daily requests recorded."
           />
           <DonutBreakdownChart
             title="Tool Executions by Name"

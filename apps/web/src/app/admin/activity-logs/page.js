@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import AdminShell from "@/components/admin/AdminShell";
 import DataTable from "@/components/admin/DataTable";
 import SlideOverDrawer from "@/components/admin/SlideOverDrawer";
+import { DonutBreakdownChart } from "@/components/admin/AdminCharts";
 import Button from "@/components/ui/Button";
 import { adminService } from "@/services/admin.service";
 
@@ -119,6 +120,18 @@ export default function AdminActivityLogsPage() {
           onPageChange={setPage}
           emptyMessage="No activity logs recorded."
         />
+
+        {rows.length > 0 && (
+          <DonutBreakdownChart
+            title="Activity by Target Type"
+            items={Object.entries(
+              rows.reduce((acc, r) => {
+                acc[r.targetType] = (acc[r.targetType] || 0) + 1;
+                return acc;
+              }, {})
+            ).map(([label, value]) => ({ label, value }))}
+          />
+        )}
       </div>
 
       <SlideOverDrawer

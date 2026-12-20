@@ -5,6 +5,7 @@ import AdminShell from "@/components/admin/AdminShell";
 import DataTable from "@/components/admin/DataTable";
 import StatusBadge from "@/components/admin/StatusBadge";
 import SlideOverDrawer from "@/components/admin/SlideOverDrawer";
+import { DonutBreakdownChart } from "@/components/admin/AdminCharts";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Button from "@/components/ui/Button";
 import { adminService } from "@/services/admin.service";
@@ -221,6 +222,31 @@ export default function AdminUsersPage() {
           onPageChange={setPage}
           emptyMessage="No users match the current filters."
         />
+
+        {rows.length > 0 && (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <DonutBreakdownChart
+              title="Users by Role"
+              items={Object.entries(
+                rows.reduce((acc, r) => {
+                  const role = r.role === "user" ? "customer" : r.role;
+                  acc[role] = (acc[role] || 0) + 1;
+                  return acc;
+                }, {})
+              ).map(([label, value]) => ({ label, value }))}
+            />
+            <DonutBreakdownChart
+              title="Account Status"
+              items={Object.entries(
+                rows.reduce((acc, r) => {
+                  const st = r.isActive !== false ? "active" : "inactive";
+                  acc[st] = (acc[st] || 0) + 1;
+                  return acc;
+                }, {})
+              ).map(([label, value]) => ({ label, value }))}
+            />
+          </div>
+        )}
       </div>
 
       <SlideOverDrawer

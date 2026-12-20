@@ -5,6 +5,7 @@ import AdminShell from "@/components/admin/AdminShell";
 import DataTable from "@/components/admin/DataTable";
 import StatusBadge from "@/components/admin/StatusBadge";
 import SlideOverDrawer from "@/components/admin/SlideOverDrawer";
+import { DonutBreakdownChart } from "@/components/admin/AdminCharts";
 import Button from "@/components/ui/Button";
 import { adminService } from "@/services/admin.service";
 
@@ -139,6 +140,18 @@ export default function AdminConversationsPage() {
           pagination={pagination}
           onPageChange={setPage}
         />
+
+        {rows.length > 0 && (
+          <DonutBreakdownChart
+            title="Conversations by Status"
+            items={Object.entries(
+              rows.reduce((acc, r) => {
+                acc[r.status] = (acc[r.status] || 0) + 1;
+                return acc;
+              }, {})
+            ).map(([label, value]) => ({ label, value }))}
+          />
+        )}
       </div>
 
       <SlideOverDrawer
