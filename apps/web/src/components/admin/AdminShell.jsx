@@ -7,6 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/hooks/useTheme";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import IconButton from "@/components/ui/IconButton";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 import {
   CloseIcon,
   RishoMarkIcon,
@@ -50,6 +51,8 @@ export default function AdminShell({
   const { user, isAuthenticated, isAuthLoading, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const isStaff =
     user?.role === "admin" || user?.role === "support_agent";
@@ -174,7 +177,7 @@ export default function AdminShell({
           })}
         </nav>
 
-        <div className="border-t border-[#1C253B] p-3 text-xs space-y-2">
+        <div className="border-t border-[#1C253B] px-3.5 py-3 pb-5 md:pb-3 text-xs space-y-2">
           <div className="truncate">
             <p className="truncate font-medium text-white">{user.name}</p>
             <p className="truncate text-[10px] text-[#94A3B8]">{user.email}</p>
@@ -188,10 +191,7 @@ export default function AdminShell({
             </Link>
             <button
               type="button"
-              onClick={async () => {
-                await logout();
-                router.replace("/login");
-              }}
+              onClick={() => setShowLogoutConfirm(true)}
               className="text-[11px] text-[#94A3B8] hover:text-white"
             >
               Logout
@@ -219,8 +219,30 @@ export default function AdminShell({
           <ThemeToggle isDark={isDark} onToggle={toggleTheme} variant="header" />
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6">{children}</main>
+        <main className="flex-1 overflow-y-auto p-3 sm:p-5 lg:p-6">
+          <div className="mx-auto w-full max-w-7xl">{children}</div>
+        </main>
       </div>
+
+      <ConfirmModal
+        isOpen={showLogoutConfirm}
+        title="Log out of Risho Admin?"
+        message="You will be signed out of your administrator session."
+        confirmLabel="Yes, Logout"
+        cancelLabel="No"
+        isLoading={isLoggingOut}
+        onConfirm={async () => {
+          setIsLoggingOut(true);
+          try {
+            await logout();
+            router.replace("/login");
+          } finally {
+            setIsLoggingOut(false);
+            setShowLogoutConfirm(false);
+          }
+        }}
+        onCancel={() => setShowLogoutConfirm(false)}
+      />
     </div>
   );
 }

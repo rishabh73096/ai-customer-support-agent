@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import AdminShell from "@/components/admin/AdminShell";
 import DataTable from "@/components/admin/DataTable";
+import SlideOverDrawer from "@/components/admin/SlideOverDrawer";
+import Button from "@/components/ui/Button";
 import { adminService } from "@/services/admin.service";
 
 export default function AdminActivityLogsPage() {
@@ -10,6 +12,7 @@ export default function AdminActivityLogsPage() {
   const [pagination, setPagination] = useState(null);
   const [page, setPage] = useState(1);
   const [targetType, setTargetType] = useState("");
+  const [selectedLog, setSelectedLog] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -63,6 +66,22 @@ export default function AdminActivityLogsPage() {
         </span>
       ),
     },
+    {
+      key: "actions",
+      label: "",
+      render: (r) => (
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            setSelectedLog(r);
+          }}
+        >
+          Inspect
+        </Button>
+      ),
+    },
   ];
 
   return (
@@ -94,12 +113,38 @@ export default function AdminActivityLogsPage() {
         <DataTable
           columns={columns}
           rows={rows}
+          onRowClick={(r) => setSelectedLog(r)}
           isLoading={isLoading}
           pagination={pagination}
           onPageChange={setPage}
           emptyMessage="No activity logs recorded."
         />
       </div>
+
+      <SlideOverDrawer
+        isOpen={Boolean(selectedLog)}
+        title={selectedLog?.action || "Activity Log"}
+        subtitle={
+          selectedLog ? new Date(selectedLog.createdAt).toLocaleString() : ""
+        }
+        onClose={() => setSelectedLog(null)}
+      >
+        {selectedLog && (
+          <div className="space-y-3 text-xs">
+            <div className="rounded-md border border-[#E5E7EB] p-3 space-y-1.5 dark:border-[#1E293B]">
+              <p>
+                Actor: {selectedLog.actorId?.name || "System"} (
+                {selectedLog.actorId?.email || "—"})
+              </p>
+              <p>Target Type: {selectedLog.targetType}</p>
+              <p className="font-mono">Target ID: {selectedLog.targetId}</p>
+            </div>
+            <pre className="overflow-x-auto rounded-md border border-[#E5E7EB] bg-[#F9FAFB] p-3 font-mono text-[11px] dark:border-[#1E293B] dark:bg-[#13192B]">
+              {JSON.stringify(selectedLog.metadata || {}, null, 2)}
+            </pre>
+          </div>
+        )}
+      </SlideOverDrawer>
     </AdminShell>
   );
 }

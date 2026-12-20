@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import AdminShell from "@/components/admin/AdminShell";
 import DataTable from "@/components/admin/DataTable";
 import StatusBadge from "@/components/admin/StatusBadge";
+import SlideOverDrawer from "@/components/admin/SlideOverDrawer";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 import Button from "@/components/ui/Button";
 import { useAuth } from "@/context/AuthContext";
 import { adminService } from "@/services/admin.service";
@@ -16,6 +18,9 @@ export default function AdminKnowledgePage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [selectedDoc, setSelectedDoc] = useState(null);
+  const [confirmAction, setConfirmAction] = useState(null);
+  const [isMutating, setIsMutating] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -44,26 +49,26 @@ export default function AdminKnowledgePage() {
     });
   }, [loadDocs]);
 
-  const handleRetry = async (id) => {
+  const handleConfirm = async () => {
+    if (!confirmAction) return;
+    setIsMutating(true);
     setError(null);
     try {
-      await adminService.retryKnowledge(id);
+      if (confirmAction.type === "delete") {
+        await adminService.deleteKnowledge(confirmAction.doc._id);
+        if (selectedDoc?._id === confirmAction.doc._id) {
+          setSelectedDoc(null);
+        }
+      } else if (confirmAction.type === "retry") {
+        await adminService.retryKnowledge(confirmAction.doc._id);
+      }
       await loadDocs();
+      setConfirmAction(null);
     } catch (err) {
-      setError(err?.message || "Retry failed.");
-    }
-  };
-
-  const handleDelete = async (doc) => {
-    if (!window.confirm(`Delete "${doc.name}" and all its indexed chunks?`)) {
-      return;
-    }
-    setError(null);
-    try {
-      await adminService.deleteKnowledge(doc._id);
-      await loadDocs();
-    } catch (err) {
-      setError(err?.message || "Delete failed.");
+      setError(err?.message || "Action failed.");
+      setConfirmAction(null);
+    } finally {
+      setIsMutating(false);
     }
   };
 
@@ -77,11 +82,6 @@ export default function AdminKnowledgePage() {
           <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
             Owner: {r.userId?.email || "—"} • {r.fileType?.toUpperCase()}
           </p>
-          {r.errorMessage && (
-            <p className="text-[11px] text-[#DC2626] dark:text-[#FCA5A5]">
-              {r.errorMessage}
-            </p>
-          )}
         </div>
       ),
     },
@@ -98,29 +98,44 @@ export default function AdminKnowledgePage() {
     {
       key: "actions",
       label: "Actions",
-      render: (r) =>
-        isAdmin ? (
-          <div className="flex items-center gap-1.5">
-            {r.status === "failed" && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => handleRetry(r._id)}
-              >
-                Retry
-              </Button>
-            )}
+      render: (r) => (
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={(e) => {
+              e.stopPropagation();
+              setSelectedDoc(r);
+            }}
+          >
+            Details
+          </Button>
+          {isAdmin && r.status === "failed" && (
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => handleDelete(r)}
+              onClick={(e) => {
+                e.stopPropagation();
+                setConfirmAction({ type: "retry", doc: r });
+              }}
+            >
+              Retry
+            </Button>
+          )}
+          {isAdmin && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                setConfirmAction({ type: "delete", doc: r });
+              }}
             >
               Delete
             </Button>
-          </div>
-        ) : (
-          <span className="text-xs text-[#9CA3AF]">Read-only</span>
-        ),
+          )}
+        </div>
+      ),
     },
   ];
 
@@ -136,7 +151,7 @@ export default function AdminKnowledgePage() {
               setSearch(e.target.value);
             }}
             placeholder="Search document name..."
-            className="h-8 w-56 rounded-md border border-[#E5E7EB] bg-white px-2.5 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
+            className="h-8 w-full rounded-md border border-[#E5E7EB] bg-white px-2.5 text-xs dark:border-[#1E293B] dark:bg-[#13192B] sm:w-56"
           />
           <select
             value={statusFilter}
@@ -162,12 +177,59 @@ export default function AdminKnowledgePage() {
         <DataTable
           columns={columns}
           rows={rows}
+          onRowClick={(r) => setSelectedDoc(r)}
           isLoading={isLoading}
           pagination={pagination}
           onPageChange={setPage}
           emptyMessage="No knowledge documents found."
         />
       </div>
+
+      <SlideOverDrawer
+        isOpen={Boolean(selectedDoc)}
+        title={selectedDoc?.name || "Document Details"}
+        subtitle={`Document ID: ${selectedDoc?.documentId || ""}`}
+        onClose={() => setSelectedDoc(null)}
+      >
+        {selectedDoc && (
+          <div className="space-y-3 text-xs">
+            <StatusBadge value={selectedDoc.status} />
+            <div className="rounded-md border border-[#E5E7EB] p-3.5 space-y-2 dark:border-[#1E293B]">
+              <p>Owner: {selectedDoc.userId?.email || "—"}</p>
+              <p>Type: {selectedDoc.fileType?.toUpperCase()}</p>
+              <p>Size: {selectedDoc.sizeBytes} bytes</p>
+              <p>Chunks: {selectedDoc.chunkCount ?? 0}</p>
+              {selectedDoc.pageCount && <p>Pages: {selectedDoc.pageCount}</p>}
+              {selectedDoc.errorMessage && (
+                <p className="text-[#DC2626] dark:text-[#FCA5A5]">
+                  Error: {selectedDoc.errorMessage}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+      </SlideOverDrawer>
+
+      <ConfirmModal
+        isOpen={Boolean(confirmAction)}
+        title={
+          confirmAction?.type === "delete"
+            ? "Delete knowledge document?"
+            : "Retry document indexing?"
+        }
+        message={
+          confirmAction?.type === "delete"
+            ? `Are you sure you want to delete "${confirmAction.doc.name}" and all its indexed chunks?`
+            : `Retry text extraction and embedding generation for "${confirmAction?.doc?.name}"?`
+        }
+        confirmLabel={
+          confirmAction?.type === "delete" ? "Yes, Delete" : "Yes, Retry"
+        }
+        cancelLabel="No"
+        isLoading={isMutating}
+        onConfirm={handleConfirm}
+        onCancel={() => setConfirmAction(null)}
+      />
     </AdminShell>
   );
 }

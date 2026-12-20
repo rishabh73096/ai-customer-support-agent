@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import AdminShell from "@/components/admin/AdminShell";
 import DataTable from "@/components/admin/DataTable";
 import StatusBadge from "@/components/admin/StatusBadge";
+import SlideOverDrawer from "@/components/admin/SlideOverDrawer";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 import Button from "@/components/ui/Button";
 import { adminService } from "@/services/admin.service";
 
@@ -15,6 +17,8 @@ export default function AdminUsersPage() {
   const [roleFilter, setRoleFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [selectedUser, setSelectedUser] = useState(null);
+  const [confirmAction, setConfirmAction] = useState(null);
+  const [isMutating, setIsMutating] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -53,34 +57,32 @@ export default function AdminUsersPage() {
     }
   };
 
-  const handleToggleStatus = async (user) => {
-    const actionLabel = user.isActive ? "deactivate" : "activate";
-    if (!window.confirm(`Are you sure you want to ${actionLabel} ${user.email}?`)) {
-      return;
-    }
+  const handleExecuteConfirm = async () => {
+    if (!confirmAction) return;
+    setIsMutating(true);
     setError(null);
     try {
-      await adminService.updateUserStatus(user._id, !user.isActive);
-      await loadUsers();
-      if (selectedUser?._id === user._id) {
-        await handleViewUser(user._id);
+      if (confirmAction.type === "status") {
+        await adminService.updateUserStatus(
+          confirmAction.user._id,
+          !confirmAction.user.isActive
+        );
+      } else if (confirmAction.type === "role") {
+        await adminService.updateUserRole(
+          confirmAction.user._id,
+          confirmAction.nextRole
+        );
       }
-    } catch (err) {
-      setError(err?.message || "Failed to update user status.");
-    }
-  };
-
-  const handleRoleChange = async (user, nextRole) => {
-    if (!window.confirm(`Change role of ${user.email} to ${nextRole}?`)) return;
-    setError(null);
-    try {
-      await adminService.updateUserRole(user._id, nextRole);
       await loadUsers();
-      if (selectedUser?._id === user._id) {
-        await handleViewUser(user._id);
+      if (selectedUser?._id === confirmAction.user._id) {
+        await handleViewUser(confirmAction.user._id);
       }
+      setConfirmAction(null);
     } catch (err) {
-      setError(err?.message || "Failed to update user role.");
+      setError(err?.message || "Action failed.");
+      setConfirmAction(null);
+    } finally {
+      setIsMutating(false);
     }
   };
 
@@ -91,14 +93,18 @@ export default function AdminUsersPage() {
       render: (r) => (
         <div>
           <p className="font-medium">{r.name}</p>
-          <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">{r.email}</p>
+          <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+            {r.email}
+          </p>
         </div>
       ),
     },
     {
       key: "role",
       label: "Role",
-      render: (r) => <StatusBadge value={r.role === "user" ? "customer" : r.role} />,
+      render: (r) => (
+        <StatusBadge value={r.role === "user" ? "customer" : r.role} />
+      ),
     },
     {
       key: "isActive",
@@ -112,7 +118,14 @@ export default function AdminUsersPage() {
       label: "Actions",
       render: (r) => (
         <div className="flex flex-wrap items-center gap-1.5">
-          <Button variant="secondary" size="sm" onClick={() => handleViewUser(r._id)}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleViewUser(r._id);
+            }}
+          >
             Details
           </Button>
           {!r.isProtectedAdmin && (
@@ -120,7 +133,10 @@ export default function AdminUsersPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => handleToggleStatus(r)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setConfirmAction({ type: "status", user: r });
+                }}
               >
                 {r.isActive !== false ? "Deactivate" : "Activate"}
               </Button>
@@ -128,7 +144,14 @@ export default function AdminUsersPage() {
                 <select
                   aria-label={`Change role for ${r.email}`}
                   value={r.role === "user" ? "customer" : r.role}
-                  onChange={(e) => handleRoleChange(r, e.target.value)}
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={(e) =>
+                    setConfirmAction({
+                      type: "role",
+                      user: r,
+                      nextRole: e.target.value,
+                    })
+                  }
                   className="h-8 rounded-md border border-[#E5E7EB] bg-white px-2 text-xs dark:border-[#1E293B] dark:bg-[#0D1321]"
                 >
                   <option value="customer">customer</option>
@@ -154,7 +177,7 @@ export default function AdminUsersPage() {
               setSearch(e.target.value);
             }}
             placeholder="Search name or email..."
-            className="h-8 w-56 rounded-md border border-[#E5E7EB] bg-white px-2.5 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
+            className="h-8 w-full rounded-md border border-[#E5E7EB] bg-white px-2.5 text-xs dark:border-[#1E293B] dark:bg-[#13192B] sm:w-56"
           />
           <select
             value={roleFilter}
@@ -189,54 +212,84 @@ export default function AdminUsersPage() {
           </div>
         )}
 
-        <div className="grid gap-4 lg:grid-cols-3">
-          <div className={selectedUser ? "lg:col-span-2" : "lg:col-span-3"}>
-            <DataTable
-              columns={columns}
-              rows={rows}
-              isLoading={isLoading}
-              pagination={pagination}
-              onPageChange={setPage}
-              emptyMessage="No users match the current filters."
-            />
-          </div>
+        <DataTable
+          columns={columns}
+          rows={rows}
+          onRowClick={(r) => handleViewUser(r._id)}
+          isLoading={isLoading}
+          pagination={pagination}
+          onPageChange={setPage}
+          emptyMessage="No users match the current filters."
+        />
+      </div>
 
-          {selectedUser && (
-            <div className="rounded-lg border border-[#E5E7EB] bg-white p-4 text-xs space-y-3 dark:border-[#1E293B] dark:bg-[#13192B]">
-              <div className="flex items-center justify-between">
-                <h2 className="font-semibold text-sm">{selectedUser.name}</h2>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setSelectedUser(null)}
-                >
-                  Close
-                </Button>
+      <SlideOverDrawer
+        isOpen={Boolean(selectedUser)}
+        title={selectedUser?.name || "User Details"}
+        subtitle={selectedUser?.email}
+        onClose={() => setSelectedUser(null)}
+      >
+        {selectedUser && (
+          <div className="space-y-4 text-xs">
+            <div className="flex flex-wrap gap-2">
+              <StatusBadge
+                value={
+                  selectedUser.role === "user" ? "customer" : selectedUser.role
+                }
+              />
+              <StatusBadge
+                value={selectedUser.isActive !== false ? "active" : "inactive"}
+              />
+            </div>
+
+            <div className="rounded-md border border-[#E5E7EB] p-3.5 space-y-2 dark:border-[#1E293B]">
+              <div className="flex justify-between">
+                <span className="text-[#6B7280] dark:text-[#94A3B8]">
+                  Conversations
+                </span>
+                <span className="font-semibold">
+                  {selectedUser.conversationCount}
+                </span>
               </div>
-              <p className="text-[#6B7280] dark:text-[#94A3B8]">
-                {selectedUser.email}
-              </p>
-              <div className="flex gap-2">
-                <StatusBadge
-                  value={
-                    selectedUser.role === "user" ? "customer" : selectedUser.role
-                  }
-                />
-                <StatusBadge
-                  value={selectedUser.isActive !== false ? "active" : "inactive"}
-                />
+              <div className="flex justify-between">
+                <span className="text-[#6B7280] dark:text-[#94A3B8]">
+                  Support Tickets
+                </span>
+                <span className="font-semibold">
+                  {selectedUser.ticketCount}
+                </span>
               </div>
-              <div className="border-t border-[#E5E7EB] pt-3 space-y-1 dark:border-[#1E293B]">
-                <p>Conversations: {selectedUser.conversationCount}</p>
-                <p>Support Tickets: {selectedUser.ticketCount}</p>
-                <p className="text-[#6B7280] dark:text-[#94A3B8]">
-                  Joined: {new Date(selectedUser.createdAt).toLocaleString()}
-                </p>
+              <div className="flex justify-between">
+                <span className="text-[#6B7280] dark:text-[#94A3B8]">
+                  Joined
+                </span>
+                <span>{new Date(selectedUser.createdAt).toLocaleString()}</span>
               </div>
             </div>
-          )}
-        </div>
-      </div>
+          </div>
+        )}
+      </SlideOverDrawer>
+
+      <ConfirmModal
+        isOpen={Boolean(confirmAction)}
+        title={
+          confirmAction?.type === "status"
+            ? `${confirmAction.user.isActive !== false ? "Deactivate" : "Activate"} user?`
+            : "Change user role?"
+        }
+        message={
+          confirmAction?.type === "status"
+            ? `Are you sure you want to ${
+                confirmAction.user.isActive !== false ? "deactivate" : "activate"
+              } ${confirmAction.user.email}?`
+            : `Change role of ${confirmAction?.user?.email} to ${confirmAction?.nextRole}?`
+        }
+        confirmLabel="Yes, Confirm"
+        cancelLabel="No"
+        isLoading={isMutating}
+        onConfirm={handleExecuteConfirm}
+        onCancel={() => setConfirmAction(null)}
+      />
     </AdminShell>
   );
 }

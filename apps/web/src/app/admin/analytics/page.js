@@ -4,6 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import AdminShell from "@/components/admin/AdminShell";
 import StatCard from "@/components/admin/StatCard";
 import DataTable from "@/components/admin/DataTable";
+import SlideOverDrawer from "@/components/admin/SlideOverDrawer";
+import {
+  BarTrendChart,
+  DonutBreakdownChart,
+} from "@/components/admin/AdminCharts";
 import Button from "@/components/ui/Button";
 import { adminService } from "@/services/admin.service";
 
@@ -11,6 +16,7 @@ export default function AdminAnalyticsPage() {
   const [data, setData] = useState(null);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [selectedModel, setSelectedModel] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -34,45 +40,54 @@ export default function AdminAnalyticsPage() {
   }, [loadAnalytics]);
 
   const summary = data?.summary || {};
+  const toolChartItems = (data?.toolsByName || []).map((t) => ({
+    label: t.name,
+    value: t.count,
+  }));
 
   return (
     <AdminShell title="AI Usage & Analytics" allowedRoles={["admin"]}>
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-end gap-2">
-          <div>
-            <label className="block text-[11px] font-medium text-[#6B7280] dark:text-[#94A3B8]">
-              From
-            </label>
-            <input
-              type="date"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-              className="mt-1 h-8 rounded-md border border-[#E5E7EB] bg-white px-2.5 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
-            />
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div className="flex flex-wrap items-end gap-2">
+            <div>
+              <label className="block text-[11px] font-medium text-[#6B7280] dark:text-[#94A3B8]">
+                From
+              </label>
+              <input
+                type="date"
+                value={from}
+                onChange={(e) => setFrom(e.target.value)}
+                className="mt-1 h-8 rounded-md border border-[#E5E7EB] bg-white px-2.5 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[#6B7280] dark:text-[#94A3B8]">
+                To
+              </label>
+              <input
+                type="date"
+                value={to}
+                onChange={(e) => setTo(e.target.value)}
+                className="mt-1 h-8 rounded-md border border-[#E5E7EB] bg-white px-2.5 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
+              />
+            </div>
+            {(from || to) && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setFrom("");
+                  setTo("");
+                }}
+              >
+                Clear
+              </Button>
+            )}
           </div>
-          <div>
-            <label className="block text-[11px] font-medium text-[#6B7280] dark:text-[#94A3B8]">
-              To
-            </label>
-            <input
-              type="date"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-              className="mt-1 h-8 rounded-md border border-[#E5E7EB] bg-white px-2.5 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
-            />
-          </div>
-          {(from || to) && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setFrom("");
-                setTo("");
-              }}
-            >
-              Clear
-            </Button>
-          )}
+          <Button variant="secondary" size="sm" onClick={loadAnalytics}>
+            Refresh
+          </Button>
         </div>
 
         {error && (
@@ -81,7 +96,7 @@ export default function AdminAnalyticsPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <StatCard label="Total Requests" value={summary.totalRequests ?? 0} />
           <StatCard label="Failed Requests" value={summary.failedRequests ?? 0} />
           <StatCard
@@ -107,6 +122,20 @@ export default function AdminAnalyticsPage() {
           />
         </div>
 
+        <div className="grid gap-4 lg:grid-cols-2">
+          <BarTrendChart
+            title="Daily Token Usage"
+            data={data?.byDay || []}
+            valueKey="tokens"
+            emptyText="No daily token usage recorded."
+          />
+          <DonutBreakdownChart
+            title="Tool Executions by Name"
+            items={toolChartItems}
+            emptyText="No tool executions recorded."
+          />
+        </div>
+
         <DataTable
           columns={[
             { key: "model", label: "Model" },
@@ -122,6 +151,19 @@ export default function AdminAnalyticsPage() {
               label: "Est. Cost",
               render: (r) => `$${r.estimatedCostUsd ?? 0}`,
             },
+            {
+              key: "actions",
+              label: "",
+              render: (r) => (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setSelectedModel(r)}
+                >
+                  Details
+                </Button>
+              ),
+            },
           ]}
           rows={data?.byModel || []}
           rowKey={(r) => `${r.model}-${r.requestType}`}
@@ -129,6 +171,26 @@ export default function AdminAnalyticsPage() {
           emptyMessage="No model usage recorded."
         />
       </div>
+
+      <SlideOverDrawer
+        isOpen={Boolean(selectedModel)}
+        title={selectedModel?.model || "Model Details"}
+        subtitle={`Request type: ${selectedModel?.requestType || ""}`}
+        onClose={() => setSelectedModel(null)}
+      >
+        {selectedModel && (
+          <div className="space-y-3 text-xs">
+            <div className="rounded-md border border-[#E5E7EB] p-3 space-y-1.5 dark:border-[#1E293B]">
+              <p>Total Requests: {selectedModel.requests}</p>
+              <p>
+                Total Tokens:{" "}
+                {selectedModel.totalTokens?.toLocaleString() || "0"}
+              </p>
+              <p>Estimated Cost: ${selectedModel.estimatedCostUsd ?? 0}</p>
+            </div>
+          </div>
+        )}
+      </SlideOverDrawer>
     </AdminShell>
   );
 }

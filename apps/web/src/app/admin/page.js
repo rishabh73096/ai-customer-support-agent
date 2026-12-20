@@ -4,6 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import AdminShell from "@/components/admin/AdminShell";
 import StatCard from "@/components/admin/StatCard";
 import StatusBadge from "@/components/admin/StatusBadge";
+import DataTable from "@/components/admin/DataTable";
+import SlideOverDrawer from "@/components/admin/SlideOverDrawer";
+import {
+  BarTrendChart,
+  DonutBreakdownChart,
+} from "@/components/admin/AdminCharts";
 import { adminService } from "@/services/admin.service";
 import Button from "@/components/ui/Button";
 
@@ -13,6 +19,7 @@ export default function AdminDashboardPage() {
   const [to, setTo] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [drawerItem, setDrawerItem] = useState(null);
 
   const loadDashboard = useCallback(async () => {
     setIsLoading(true);
@@ -34,10 +41,13 @@ export default function AdminDashboardPage() {
   }, [loadDashboard]);
 
   const metrics = data?.metrics || {};
+  const ticketChartItems = Object.entries(
+    data?.ticketStatusBreakdown || {}
+  ).map(([label, value]) => ({ label, value }));
 
   return (
     <AdminShell title="Dashboard Overview">
-      <div className="space-y-6">
+      <div className="space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-wrap items-end gap-2">
             <div>
@@ -86,9 +96,16 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          <StatCard label="Total Users" value={isLoading ? "..." : metrics.totalUsers} />
-          <StatCard label="Active Users" value={isLoading ? "..." : metrics.activeUsers} />
+        {/* Symmetrical 4x2 grid on desktop, 2x4 on tablet, 1-col on mobile */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            label="Total Users"
+            value={isLoading ? "..." : metrics.totalUsers}
+          />
+          <StatCard
+            label="Active Users"
+            value={isLoading ? "..." : metrics.activeUsers}
+          />
           <StatCard
             label="Conversations"
             value={isLoading ? "..." : metrics.totalConversations}
@@ -130,114 +147,125 @@ export default function AdminDashboardPage() {
           />
         </div>
 
+        {/* Visual Charts Row */}
         <div className="grid gap-4 lg:grid-cols-2">
-          <div className="rounded-lg border border-[#E5E7EB] bg-white p-4 dark:border-[#1E293B] dark:bg-[#13192B]">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] dark:text-[#94A3B8]">
-              Ticket Status Breakdown
-            </h2>
-            <div className="mt-3 space-y-2">
-              {Object.keys(data?.ticketStatusBreakdown || {}).length === 0 ? (
-                <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
-                  No tickets recorded yet.
-                </p>
-              ) : (
-                Object.entries(data.ticketStatusBreakdown).map(([status, count]) => (
-                  <div
-                    key={status}
-                    className="flex items-center justify-between text-xs"
-                  >
-                    <StatusBadge value={status} />
-                    <span className="font-medium">{count}</span>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-
-          <div className="rounded-lg border border-[#E5E7EB] bg-white p-4 dark:border-[#1E293B] dark:bg-[#13192B]">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] dark:text-[#94A3B8]">
-              AI Usage Trends (Daily)
-            </h2>
-            <div className="mt-3 space-y-1.5">
-              {(data?.usageTrends || []).length === 0 ? (
-                <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
-                  No AI usage data yet.
-                </p>
-              ) : (
-                data.usageTrends.slice(-7).map((day) => (
-                  <div
-                    key={day.date}
-                    className="flex items-center justify-between text-xs"
-                  >
-                    <span className="font-mono text-[#6B7280] dark:text-[#94A3B8]">
-                      {day.date}
-                    </span>
-                    <span>
-                      {day.requests} reqs • {day.tokens.toLocaleString()} tokens
-                      {day.failed > 0 ? ` • ${day.failed} failed` : ""}
-                    </span>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
+          <BarTrendChart
+            title="AI Usage Trends (Daily Requests)"
+            data={data?.usageTrends || []}
+            valueKey="requests"
+            emptyText="No AI usage data recorded yet."
+          />
+          <DonutBreakdownChart
+            title="Ticket Status Breakdown"
+            items={ticketChartItems}
+            emptyText="No tickets recorded yet."
+          />
         </div>
 
+        {/* Recent Activity & Recent Conversations Tables */}
         <div className="grid gap-4 lg:grid-cols-2">
-          <div className="rounded-lg border border-[#E5E7EB] bg-white p-4 dark:border-[#1E293B] dark:bg-[#13192B]">
+          <div className="space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] dark:text-[#94A3B8]">
-              Recent Tickets
+              Recent Conversations
             </h2>
-            <div className="mt-3 space-y-2">
-              {(data?.recentTickets || []).length === 0 ? (
-                <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
-                  No tickets yet.
-                </p>
-              ) : (
-                data.recentTickets.map((t) => (
-                  <div
-                    key={t._id}
-                    className="flex items-center justify-between gap-2 text-xs"
-                  >
-                    <span className="truncate font-medium">
-                      {t.ticketId} — {t.subject}
+            <DataTable
+              columns={[
+                {
+                  key: "title",
+                  label: "Title",
+                  render: (r) => (
+                    <span className="block max-w-[200px] truncate font-medium">
+                      {r.title}
                     </span>
-                    <StatusBadge value={t.status} />
-                  </div>
-                ))
-              )}
-            </div>
+                  ),
+                },
+                {
+                  key: "status",
+                  label: "Status",
+                  render: (r) => <StatusBadge value={r.status} />,
+                },
+                {
+                  key: "action",
+                  label: "",
+                  render: (r) => (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDrawerItem({ type: "conversation", item: r });
+                      }}
+                    >
+                      Inspect
+                    </Button>
+                  ),
+                },
+              ]}
+              rows={data?.recentConversations || []}
+              isLoading={isLoading}
+              emptyMessage="No conversations yet."
+            />
           </div>
 
-          <div className="rounded-lg border border-[#E5E7EB] bg-white p-4 dark:border-[#1E293B] dark:bg-[#13192B]">
+          <div className="space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] dark:text-[#94A3B8]">
               Recent Admin Activity
             </h2>
-            <div className="mt-3 space-y-2">
-              {(data?.recentActivity || []).length === 0 ? (
-                <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
-                  No administrative activity recorded.
-                </p>
-              ) : (
-                data.recentActivity.map((log) => (
-                  <div
-                    key={log._id}
-                    className="flex items-center justify-between gap-2 text-xs"
-                  >
-                    <span className="truncate">
-                      <span className="font-medium">{log.action}</span> on{" "}
-                      {log.targetType} ({log.targetId})
-                    </span>
-                    <span className="shrink-0 text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
-                      {new Date(log.createdAt).toLocaleDateString()}
-                    </span>
-                  </div>
-                ))
-              )}
-            </div>
+            <DataTable
+              columns={[
+                {
+                  key: "action",
+                  label: "Action",
+                  render: (r) => <span className="font-medium">{r.action}</span>,
+                },
+                { key: "targetType", label: "Target" },
+                {
+                  key: "actionBtn",
+                  label: "",
+                  render: (r) => (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDrawerItem({ type: "activity", item: r });
+                      }}
+                    >
+                      Details
+                    </Button>
+                  ),
+                },
+              ]}
+              rows={data?.recentActivity || []}
+              isLoading={isLoading}
+              emptyMessage="No administrative activity recorded."
+            />
           </div>
         </div>
       </div>
+
+      <SlideOverDrawer
+        isOpen={Boolean(drawerItem)}
+        title={
+          drawerItem?.type === "conversation"
+            ? drawerItem.item.title
+            : drawerItem?.item?.action || "Activity Detail"
+        }
+        subtitle={
+          drawerItem?.type === "conversation"
+            ? `Owner: ${drawerItem.item.userId?.email || "—"}`
+            : `Target: ${drawerItem?.item?.targetType} (${drawerItem?.item?.targetId})`
+        }
+        onClose={() => setDrawerItem(null)}
+      >
+        {drawerItem && (
+          <div className="space-y-3 text-xs">
+            <pre className="overflow-x-auto rounded-md border border-[#E5E7EB] bg-[#F9FAFB] p-3 font-mono text-[11px] dark:border-[#1E293B] dark:bg-[#13192B]">
+              {JSON.stringify(drawerItem.item, null, 2)}
+            </pre>
+          </div>
+        )}
+      </SlideOverDrawer>
     </AdminShell>
   );
 }

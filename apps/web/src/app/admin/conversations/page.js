@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import AdminShell from "@/components/admin/AdminShell";
 import DataTable from "@/components/admin/DataTable";
 import StatusBadge from "@/components/admin/StatusBadge";
+import SlideOverDrawer from "@/components/admin/SlideOverDrawer";
 import Button from "@/components/ui/Button";
 import { adminService } from "@/services/admin.service";
 
@@ -82,7 +83,14 @@ export default function AdminConversationsPage() {
       key: "actions",
       label: "Inspect",
       render: (r) => (
-        <Button variant="secondary" size="sm" onClick={() => handleInspect(r._id)}>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            handleInspect(r._id);
+          }}
+        >
           View Messages
         </Button>
       ),
@@ -101,7 +109,7 @@ export default function AdminConversationsPage() {
               setSearch(e.target.value);
             }}
             placeholder="Search title or customer..."
-            className="h-8 w-56 rounded-md border border-[#E5E7EB] bg-white px-2.5 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
+            className="h-8 w-full rounded-md border border-[#E5E7EB] bg-white px-2.5 text-xs dark:border-[#1E293B] dark:bg-[#13192B] sm:w-56"
           />
           <select
             value={status}
@@ -123,81 +131,79 @@ export default function AdminConversationsPage() {
           </div>
         )}
 
-        <div className="grid gap-4 lg:grid-cols-2">
-          <DataTable
-            columns={columns}
-            rows={rows}
-            isLoading={isLoading}
-            pagination={pagination}
-            onPageChange={setPage}
-          />
-
-          {selected && (
-            <div className="rounded-lg border border-[#E5E7EB] bg-white p-4 dark:border-[#1E293B] dark:bg-[#13192B]">
-              <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-2.5 dark:border-[#1E293B]">
-                <div>
-                  <h2 className="text-sm font-semibold">{selected.title}</h2>
-                  <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
-                    Customer: {selected.userId?.name} ({selected.userId?.email})
-                  </p>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setSelected(null)}
-                >
-                  Close
-                </Button>
-              </div>
-
-              <div className="mt-3 max-h-[60vh] space-y-3 overflow-y-auto pr-1">
-                {(selected.messages || []).map((m) => (
-                  <div
-                    key={m._id}
-                    className="rounded-md border border-[#E5E7EB] p-2.5 text-xs dark:border-[#1E293B]"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold capitalize">{m.role}</span>
-                      <div className="flex items-center gap-1.5">
-                        <StatusBadge value={m.status} />
-                        <span className="text-[10px] text-[#9CA3AF]">
-                          {new Date(m.createdAt).toLocaleTimeString()}
-                        </span>
-                      </div>
-                    </div>
-                    <p className="mt-1.5 whitespace-pre-wrap">{m.content}</p>
-                    {Array.isArray(m.toolCalls) && m.toolCalls.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1">
-                        {m.toolCalls.map((tc, i) => (
-                          <span
-                            key={i}
-                            className="rounded bg-[#F3F4F6] px-1.5 py-0.5 text-[10px] dark:bg-[#1E293B]"
-                          >
-                            Tool: {tc.name} ({tc.status})
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    {Array.isArray(m.sources) && m.sources.length > 0 && (
-                      <div className="mt-1.5 flex flex-wrap gap-1">
-                        {m.sources.map((s, i) => (
-                          <span
-                            key={i}
-                            className="rounded border border-[#E5E7EB] px-1.5 py-0.5 text-[10px] dark:border-[#334155]"
-                          >
-                            Source: {s.documentName}
-                            {s.pageNumber ? ` p.${s.pageNumber}` : ""}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+        <DataTable
+          columns={columns}
+          rows={rows}
+          onRowClick={(r) => handleInspect(r._id)}
+          isLoading={isLoading}
+          pagination={pagination}
+          onPageChange={setPage}
+        />
       </div>
+
+      <SlideOverDrawer
+        isOpen={Boolean(selected)}
+        title={selected?.title || "Conversation"}
+        subtitle={
+          selected
+            ? `Customer: ${selected.userId?.name || "—"} (${selected.userId?.email || "—"})`
+            : ""
+        }
+        onClose={() => setSelected(null)}
+      >
+        {selected && (
+          <div className="space-y-3">
+            {(selected.messages || []).length === 0 ? (
+              <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                No messages in this conversation.
+              </p>
+            ) : (
+              selected.messages.map((m) => (
+                <div
+                  key={m._id}
+                  className="rounded-md border border-[#E5E7EB] p-3 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold capitalize">{m.role}</span>
+                    <div className="flex items-center gap-1.5">
+                      <StatusBadge value={m.status} />
+                      <span className="text-[10px] text-[#9CA3AF]">
+                        {new Date(m.createdAt).toLocaleTimeString()}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="mt-1.5 whitespace-pre-wrap">{m.content}</p>
+                  {Array.isArray(m.toolCalls) && m.toolCalls.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {m.toolCalls.map((tc, i) => (
+                        <span
+                          key={i}
+                          className="rounded bg-[#F3F4F6] px-1.5 py-0.5 text-[10px] dark:bg-[#1E293B]"
+                        >
+                          Tool: {tc.name} ({tc.status})
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {Array.isArray(m.sources) && m.sources.length > 0 && (
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {m.sources.map((s, i) => (
+                        <span
+                          key={i}
+                          className="rounded border border-[#E5E7EB] px-1.5 py-0.5 text-[10px] dark:border-[#334155]"
+                        >
+                          Source: {s.documentName}
+                          {s.pageNumber ? ` p.${s.pageNumber}` : ""}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </SlideOverDrawer>
     </AdminShell>
   );
 }

@@ -1,9 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
-import Tooltip from "@/components/ui/Tooltip";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 import ConversationList from "@/components/chat/ConversationList";
 import {
   CloseIcon,
@@ -31,6 +32,19 @@ export default function AppSidebar({
   isOpen,
   onClose,
 }) {
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const handleConfirmLogout = async () => {
+    setIsLoggingOut(true);
+    try {
+      await onLogout?.();
+    } finally {
+      setIsLoggingOut(false);
+      setShowLogoutConfirm(false);
+    }
+  };
+
   return (
     <>
       {isOpen && (
@@ -165,7 +179,7 @@ export default function AppSidebar({
             {onLogout && (
               <button
                 type="button"
-                onClick={onLogout}
+                onClick={() => setShowLogoutConfirm(true)}
                 className="rounded px-2 py-1 text-[11px] font-medium text-[#94A3B8] hover:bg-[#1E293B] hover:text-white"
               >
                 Logout
@@ -174,6 +188,17 @@ export default function AppSidebar({
           </div>
         </div>
       </aside>
+
+      <ConfirmModal
+        isOpen={showLogoutConfirm}
+        title="Log out of Risho?"
+        message="You will be signed out of your current session."
+        confirmLabel="Yes, Logout"
+        cancelLabel="No"
+        isLoading={isLoggingOut}
+        onConfirm={handleConfirmLogout}
+        onCancel={() => setShowLogoutConfirm(false)}
+      />
     </>
   );
 }
