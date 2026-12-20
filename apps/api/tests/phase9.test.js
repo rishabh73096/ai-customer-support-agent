@@ -309,3 +309,77 @@ test("Phase 9: Order CSV import deduplicates both in-file and existing DB orderI
     ActivityLog.create = origLogCreate;
   }
 });
+
+test("Password reset with OTP 000 updates passwordHash and revokes refresh sessions", async () => {
+  const User = require("../src/models/User");
+  const RefreshToken = require("../src/models/RefreshToken");
+  const prevAccess = env.jwtAccessSecret;
+  const prevRefresh = env.jwtRefreshSecret;
+  const prevOtp = env.passwordResetOtp;
+  const origIsDb = dbConfig.isDatabaseConnected;
+  const origUserFindOne = User.findOne;
+  const origRtDeleteMany = RefreshToken.deleteMany;
+
+  env.jwtAccessSecret = "test-access-secret";
+  env.jwtRefreshSecret = "test-refresh-secret";
+  env.passwordResetOtp = "000";
+  dbConfig.isDatabaseConnected = () => true;
+
+  let revokedUserId = null;
+  const mockUser = {
+    _id: "6765000000000000000000aa",
+    email: "admin@risho.ai",
+    isActive: true,
+    passwordHash: "old_hash",
+    resetOtpHash: null,
+    resetOtpExpiresAt: null,
+    save: async () => {},
+  };
+
+  User.findOne = () => {
+    const queryObj = Object.assign(Promise.resolve(mockUser), {
+      select: async () => mockUser,
+    });
+    return queryObj;
+  };
+  RefreshToken.deleteMany = async ({ userId }) => {
+    revokedUserId = userId;
+    return { deletedCount: 1 };
+  };
+
+  delete require.cache[require.resolve("../src/services/auth.service")];
+  const authService = require("../src/services/auth.service");
+
+  try {
+    await authService.requestPasswordReset({ email: "admin@risho.ai" });
+    assert.ok(mockUser.resetOtpHash);
+
+    await assert.rejects(
+      () =>
+        authService.resetPassword({
+          email: "admin@risho.ai",
+          otp: "999",
+          newPassword: "NewPassword123!",
+        }),
+      (err) => err.statusCode === 400 && err.code === "INVALID_RESET_OTP"
+    );
+
+    const res = await authService.resetPassword({
+      email: "admin@risho.ai",
+      otp: "000",
+      newPassword: "NewPassword123!",
+    });
+    assert.match(res.message, /reset successfully/i);
+    assert.notEqual(mockUser.passwordHash, "old_hash");
+    assert.equal(mockUser.resetOtpHash, null);
+    assert.equal(revokedUserId, mockUser._id);
+  } finally {
+    env.jwtAccessSecret = prevAccess;
+    env.jwtRefreshSecret = prevRefresh;
+    env.passwordResetOtp = prevOtp;
+    dbConfig.isDatabaseConnected = origIsDb;
+    User.findOne = origUserFindOne;
+    RefreshToken.deleteMany = origRtDeleteMany;
+    delete require.cache[require.resolve("../src/services/auth.service")];
+  }
+});

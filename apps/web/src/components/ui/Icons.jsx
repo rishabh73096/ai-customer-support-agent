@@ -1,20 +1,29 @@
+import Image from "next/image";
+
 export function RishoMarkIcon({ className = "h-4 w-4" }) {
   return (
+    <Image
+      src="/risho-logo.png"
+      alt="Risho"
+      width={28}
+      height={28}
+      className={`${className} rounded-[4px] object-cover`}
+    />
+  );
+}
+
+export function OverviewIcon({ className = "h-3.5 w-3.5" }) {
+  return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 20 20"
       fill="none"
       className={className}
       aria-hidden="true"
     >
-      <path
-        d="M5 6.5C5 5.12 6.12 4 7.5 4h9C17.88 4 19 5.12 19 6.5v7c0 1.38-1.12 2.5-2.5 2.5H11l-4 3.2V16H7.5C6.12 16 5 14.88 5 13.5v-7Z"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-      />
-      <circle cx="9.25" cy="10" r="1.15" fill="currentColor" />
-      <circle cx="12.25" cy="10" r="1.15" fill="currentColor" />
-      <circle cx="15.25" cy="10" r="1.15" fill="currentColor" />
+      <rect x="3" y="3" width="6" height="6" rx="1.2" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="11" y="3" width="6" height="6" rx="1.2" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="3" y="11" width="6" height="6" rx="1.2" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="11" y="11" width="6" height="6" rx="1.2" stroke="currentColor" strokeWidth="1.5" />
     </svg>
   );
 }

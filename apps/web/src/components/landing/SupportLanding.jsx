@@ -145,6 +145,21 @@ export default function SupportLanding({
             ))}
           </div>
         </main>
+
+        <footer className="flex shrink-0 items-center justify-between border-t border-[#E5E7EB]/60 px-5 py-3 text-[11px] text-[#4B5563] dark:border-white/10 dark:text-[#94A3B8] sm:px-8">
+          <span>Risho — AI Customer Support Platform</span>
+          <nav aria-label="Legal and product links" className="flex items-center gap-4">
+            <Link href="/about" className="hover:underline">
+              About
+            </Link>
+            <Link href="/privacy" className="hover:underline">
+              Privacy Policy
+            </Link>
+            <Link href="/terms" className="hover:underline">
+              Terms of Service
+            </Link>
+          </nav>
+        </footer>
       </div>
     </div>
   );

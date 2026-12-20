@@ -241,11 +241,70 @@ async function getCurrentUser(userId) {
   return sanitizeUser(user);
 }
 
+async function requestPasswordReset({ email }) {
+  assertAuthReady();
+  const normalizedEmail = email.toLowerCase().trim();
+  const user = await User.findOne({ email: normalizedEmail });
+
+  if (user && user.isActive !== false) {
+    const otp =
+      env.passwordResetOtp ||
+      String(crypto.randomInt(100000, 999999));
+    user.resetOtpHash = hashToken(otp);
+    user.resetOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    await user.save();
+  }
+
+  return {
+    message:
+      "If an active account exists for that email, a password reset OTP has been sent.",
+  };
+}
+
+async function resetPassword({ email, otp, newPassword }) {
+  assertAuthReady();
+  const normalizedEmail = email.toLowerCase().trim();
+  const user = await User.findOne({ email: normalizedEmail }).select(
+    "+resetOtpHash +resetOtpExpiresAt +passwordHash"
+  );
+
+  if (!user || user.isActive === false) {
+    throw new ApiError(400, "Invalid or expired reset OTP.", "INVALID_RESET_OTP");
+  }
+
+  if (
+    !user.resetOtpHash ||
+    !user.resetOtpExpiresAt ||
+    user.resetOtpExpiresAt.getTime() < Date.now()
+  ) {
+    throw new ApiError(400, "Invalid or expired reset OTP.", "INVALID_RESET_OTP");
+  }
+
+  const submittedHash = hashToken(String(otp).trim());
+  if (submittedHash !== user.resetOtpHash) {
+    throw new ApiError(400, "Invalid or expired reset OTP.", "INVALID_RESET_OTP");
+  }
+
+  user.passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+  user.resetOtpHash = null;
+  user.resetOtpExpiresAt = null;
+  await user.save();
+
+  // Revoke all active refresh token sessions after password reset
+  await RefreshToken.deleteMany({ userId: user._id }).catch(() => {});
+
+  return {
+    message: "Password has been reset successfully. You can now sign in.",
+  };
+}
+
 module.exports = {
   register,
   login,
   refreshSession,
   logout,
   getCurrentUser,
+  requestPasswordReset,
+  resetPassword,
   sanitizeUser,
 };

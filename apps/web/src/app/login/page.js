@@ -107,6 +107,15 @@ export default function LoginPage() {
           </button>
         </div>
 
+        <div className="flex justify-end">
+          <Link
+            href="/forgot-password"
+            className="text-xs font-medium text-[#2563EB] hover:underline dark:text-[#60A5FA]"
+          >
+            Forgot password?
+          </Link>
+        </div>
+
         <button
           type="submit"
           disabled={!canSubmit}

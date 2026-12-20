@@ -96,6 +96,21 @@ export default function SettingsPage() {
 
         <section className="flex items-center justify-between rounded-lg border border-[#E5E7EB] bg-white p-5 dark:border-[#1E293B] dark:bg-[#13192B]">
           <div>
+            <h2 className="text-sm font-semibold">Password</h2>
+            <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+              Reset your account password using OTP verification.
+            </p>
+          </div>
+          <Link
+            href="/forgot-password"
+            className="inline-flex h-8 items-center rounded-md border border-[#E5E7EB] bg-white px-2.5 text-xs font-medium text-[#111827] hover:bg-[#F9FAFB] dark:border-[#1E293B] dark:bg-[#0D1321] dark:text-[#E2E8F0] dark:hover:bg-[#1E293B]"
+          >
+            Reset Password
+          </Link>
+        </section>
+
+        <section className="flex items-center justify-between rounded-lg border border-[#E5E7EB] bg-white p-5 dark:border-[#1E293B] dark:bg-[#13192B]">
+          <div>
             <h2 className="text-sm font-semibold">Session</h2>
             <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
               Sign out of your Risho account on this device.

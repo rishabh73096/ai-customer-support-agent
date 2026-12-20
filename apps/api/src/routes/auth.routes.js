@@ -6,6 +6,8 @@ const { validateTrustedOrigin } = require("../middleware/validateOrigin");
 const {
   loginSchema,
   registerSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
   validateBody,
 } = require("../middleware/validate");
 
@@ -32,6 +34,18 @@ router.post(
   authController.refresh
 );
 router.post("/logout", validateTrustedOrigin, authController.logout);
+router.post(
+  "/forgot-password",
+  authRateLimiter,
+  validateBody(forgotPasswordSchema),
+  authController.forgotPassword
+);
+router.post(
+  "/reset-password",
+  authRateLimiter,
+  validateBody(resetPasswordSchema),
+  authController.resetPassword
+);
 router.get("/me", authenticate, authController.me);
 
 module.exports = router;

@@ -94,11 +94,32 @@ async function me(req, res, next) {
   }
 }
 
+async function forgotPassword(req, res, next) {
+  try {
+    const data = await authService.requestPasswordReset(req.validatedBody);
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function resetPassword(req, res, next) {
+  try {
+    const data = await authService.resetPassword(req.validatedBody);
+    clearRefreshCookie(res);
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   register,
   login,
   refresh,
   logout,
   me,
+  forgotPassword,
+  resetPassword,
   REFRESH_COOKIE_NAME,
 };

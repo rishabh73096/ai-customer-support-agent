@@ -101,3 +101,49 @@ export async function logoutUser() {
     setAccessToken(null);
   }
 }
+
+export async function requestPasswordReset({ email }) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/auth/forgot-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+  } catch {
+    throw new ApiClientError(
+      "Cannot reach the support server. Make sure the API is running.",
+      { status: 0, code: "NETWORK_ERROR" }
+    );
+  }
+
+  if (!response.ok) {
+    throw await parseApiError(response, "Failed to request password reset.");
+  }
+
+  const json = await response.json();
+  return json.data;
+}
+
+export async function resetPasswordWithOtp({ email, otp, newPassword }) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/auth/reset-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, otp, newPassword }),
+    });
+  } catch {
+    throw new ApiClientError(
+      "Cannot reach the support server. Make sure the API is running.",
+      { status: 0, code: "NETWORK_ERROR" }
+    );
+  }
+
+  if (!response.ok) {
+    throw await parseApiError(response, "Failed to reset password.");
+  }
+
+  const json = await response.json();
+  return json.data;
+}

@@ -11,6 +11,7 @@ import ConfirmModal from "@/components/ui/ConfirmModal";
 import {
   AlertIcon,
   CloseIcon,
+  OverviewIcon,
   RishoMarkIcon,
   MenuIcon,
   RefreshIcon,
@@ -26,7 +27,7 @@ const NAV_GROUPS = [
       {
         href: "/admin",
         label: "Overview",
-        icon: RishoMarkIcon,
+        icon: OverviewIcon,
         roles: ["admin", "support_agent"],
       },
       {
@@ -258,7 +259,13 @@ export default function AdminShell({
               href="/"
               className="text-[11px] text-[#60A5FA] hover:underline"
             >
-              Customer Chat
+              Chat
+            </Link>
+            <Link
+              href="/forgot-password"
+              className="text-[11px] text-[#94A3B8] hover:text-white"
+            >
+              Reset Password
             </Link>
             <button
               type="button"

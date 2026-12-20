@@ -1,9 +1,13 @@
 import Link from "next/link";
 import { RishoMarkIcon } from "@/components/ui/Icons";
+import { buildPageMetadata } from "@/config/seo";
 
-export const metadata = {
-  title: "Terms of Service — Risho",
-};
+export const metadata = buildPageMetadata({
+  title: "Terms of Service",
+  description:
+    "Review the Terms of Service governing access to Risho AI customer support conversations, order lookups, and knowledge base tools.",
+  path: "/terms",
+});
 
 export default function TermsPage() {
   return (

@@ -1,9 +1,13 @@
 import Link from "next/link";
 import { RishoMarkIcon } from "@/components/ui/Icons";
+import { buildPageMetadata } from "@/config/seo";
 
-export const metadata = {
-  title: "Privacy Policy — Risho",
-};
+export const metadata = buildPageMetadata({
+  title: "Privacy Policy",
+  description:
+    "Learn how Risho collects, stores, and protects customer account details, support conversations, and uploaded knowledge base documents.",
+  path: "/privacy",
+});
 
 export default function PrivacyPage() {
   return (

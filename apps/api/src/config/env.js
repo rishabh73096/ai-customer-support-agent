@@ -83,6 +83,9 @@ const env = {
     (process.env.JWT_REFRESH_EXPIRES_IN || "").trim() || "7d",
     7 * 24 * 60 * 60 * 1000
   ),
+  passwordResetOtp:
+    (process.env.PASSWORD_RESET_OTP || "").trim() ||
+    ((process.env.NODE_ENV || "development") !== "production" ? "000" : ""),
   aiDailyUserRequestLimit: parseNonNegativeInt(
     process.env.AI_DAILY_USER_REQUEST_LIMIT,
     100

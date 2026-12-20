@@ -7,6 +7,8 @@ const VARIANT_CLASSES = {
     "bg-white text-[#111827] border border-[#E5E7EB] hover:bg-[#F9FAFB] disabled:text-[#9CA3AF] disabled:bg-[#F9FAFB] disabled:cursor-not-allowed",
   ghost:
     "bg-transparent text-[#374151] border border-transparent hover:bg-[#F3F4F6] disabled:text-[#9CA3AF] disabled:cursor-not-allowed",
+  danger:
+    "bg-[#DC2626] text-white hover:bg-[#B91C1C] border border-transparent disabled:bg-[#FCA5A5] disabled:cursor-not-allowed",
 };
 
 const SIZE_CLASSES = {

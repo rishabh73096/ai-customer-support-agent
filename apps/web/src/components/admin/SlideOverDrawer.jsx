@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import IconButton from "@/components/ui/IconButton";
 import { CloseIcon } from "@/components/ui/Icons";
 
@@ -11,19 +11,39 @@ export default function SlideOverDrawer({
   onClose,
   children,
 }) {
+  const panelRef = useRef(null);
+  const previousFocusRef = useRef(null);
+
   useEffect(() => {
     if (!isOpen) return;
+    previousFocusRef.current = document.activeElement;
+    panelRef.current?.focus();
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
     const handleKeyDown = (e) => {
       if (e.key === "Escape") onClose?.();
     };
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+      if (previousFocusRef.current instanceof HTMLElement) {
+        previousFocusRef.current.focus();
+      }
+    };
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true">
+    <div
+      className="fixed inset-0 z-40 flex justify-end"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="slide-over-title"
+    >
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/40 transition-opacity"
@@ -32,10 +52,17 @@ export default function SlideOverDrawer({
       />
 
       {/* Right-side panel */}
-      <aside className="relative z-50 flex h-full w-full max-w-md flex-col border-l border-[#E5E7EB] bg-white dark:border-[#1E293B] dark:bg-[#0F1422] sm:max-w-lg">
+      <aside
+        ref={panelRef}
+        tabIndex={-1}
+        className="relative z-50 flex h-full w-full max-w-md flex-col border-l border-[#E5E7EB] bg-white focus:outline-none dark:border-[#1E293B] dark:bg-[#0F1422] sm:max-w-lg"
+      >
         <div className="flex items-start justify-between gap-3 border-b border-[#E5E7EB] px-4 py-3.5 dark:border-[#1E293B] sm:px-5">
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-semibold text-[#111827] dark:text-white">
+            <h2
+              id="slide-over-title"
+              className="truncate text-sm font-semibold text-[#111827] dark:text-white"
+            >
               {title}
             </h2>
             {subtitle && (

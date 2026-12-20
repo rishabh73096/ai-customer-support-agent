@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import Button from "./Button";
 
 export default function ConfirmModal({
@@ -9,19 +9,31 @@ export default function ConfirmModal({
   message = "Are you sure you want to continue?",
   confirmLabel = "Yes",
   cancelLabel = "No",
+  loadingLabel = "Processing...",
   isLoading = false,
   onConfirm,
   onCancel,
 }) {
+  const dialogRef = useRef(null);
+  const previousFocusRef = useRef(null);
+
   useEffect(() => {
     if (!isOpen) return;
+    previousFocusRef.current = document.activeElement;
+    dialogRef.current?.focus();
+
     const handleKeyDown = (e) => {
       if (e.key === "Escape" && !isLoading) {
         onCancel?.();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      if (previousFocusRef.current instanceof HTMLElement) {
+        previousFocusRef.current.focus();
+      }
+    };
   }, [isOpen, isLoading, onCancel]);
 
   if (!isOpen) return null;
@@ -32,12 +44,15 @@ export default function ConfirmModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-modal-title"
+      aria-describedby="confirm-modal-desc"
       onClick={() => {
         if (!isLoading) onCancel?.();
       }}
     >
       <div
-        className="w-full max-w-sm rounded-lg border border-[#E5E7EB] bg-white p-5 shadow-lg dark:border-[#1E293B] dark:bg-[#13192B]"
+        ref={dialogRef}
+        tabIndex={-1}
+        className="w-full max-w-sm rounded-lg border border-[#E5E7EB] bg-white p-5 shadow-lg focus:outline-none dark:border-[#1E293B] dark:bg-[#13192B]"
         onClick={(e) => e.stopPropagation()}
       >
         <h2
@@ -46,7 +61,10 @@ export default function ConfirmModal({
         >
           {title}
         </h2>
-        <p className="mt-1.5 text-xs leading-relaxed text-[#6B7280] dark:text-[#94A3B8]">
+        <p
+          id="confirm-modal-desc"
+          className="mt-1.5 text-xs leading-relaxed text-[#6B7280] dark:text-[#94A3B8]"
+        >
           {message}
         </p>
 
@@ -66,7 +84,7 @@ export default function ConfirmModal({
             disabled={isLoading}
             onClick={onConfirm}
           >
-            {isLoading ? "Logging out..." : confirmLabel}
+            {isLoading ? loadingLabel : confirmLabel}
           </Button>
         </div>
       </div>

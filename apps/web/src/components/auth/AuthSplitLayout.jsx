@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import { RishoMarkIcon } from "@/components/ui/Icons";
@@ -77,10 +78,14 @@ export default function AuthSplitLayout({
 
       {/* Right Editorial Panel */}
       <div className="hidden p-3.5 lg:flex lg:w-1/2">
-        <div
-          className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl bg-[#1E293B] bg-cover bg-center p-8"
-          style={{ backgroundImage: "url('/auth-backdrop.jpg')" }}
-        >
+        <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl bg-[#1E293B] p-8">
+          <Image
+            src="/auth-backdrop.jpg"
+            alt=""
+            fill
+            sizes="50vw"
+            className="object-cover"
+          />
           <div className="absolute inset-0 bg-[#091124]/20 dark:bg-[#091124]/45" />
 
           <div className="relative z-10 w-full max-w-md rounded-2xl border border-white/60 bg-white/95 p-7 shadow-[0_20px_50px_rgba(9,17,36,0.18)] dark:border-[#1E293B] dark:bg-[#0F1422]/95">

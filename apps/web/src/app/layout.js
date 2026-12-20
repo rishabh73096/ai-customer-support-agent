@@ -1,5 +1,7 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import { AuthProvider } from "@/context/AuthContext";
+import StructuredData from "@/components/seo/StructuredData";
+import { buildRootMetadata } from "@/config/seo";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -12,10 +14,7 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata = {
-  title: "Risho — Customer Support",
-  description: "Fast, reliable AI customer support assistant",
-};
+export const metadata = buildRootMetadata();
 
 export default function RootLayout({ children }) {
   return (
@@ -24,6 +23,7 @@ export default function RootLayout({ children }) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="h-full bg-[#F6F7FB] text-[#111827] dark:bg-[#0B0F19] dark:text-[#F3F4F6] transition-colors">
+        <StructuredData />
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>

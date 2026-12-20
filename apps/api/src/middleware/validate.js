@@ -45,6 +45,29 @@ const loginSchema = z.object({
     .min(1, "Password is required."),
 });
 
+const forgotPasswordSchema = z.object({
+  email: z
+    .string({ required_error: "Email is required." })
+    .trim()
+    .email("Please enter a valid email address."),
+});
+
+const resetPasswordSchema = z.object({
+  email: z
+    .string({ required_error: "Email is required." })
+    .trim()
+    .email("Please enter a valid email address."),
+  otp: z
+    .string({ required_error: "OTP is required." })
+    .trim()
+    .min(3, "OTP must be at least 3 characters.")
+    .max(12, "OTP is too long."),
+  newPassword: z
+    .string({ required_error: "New password is required." })
+    .min(8, "Password must be at least 8 characters.")
+    .max(128, "Password must not exceed 128 characters."),
+});
+
 const listConversationsQuerySchema = z.object({
   limit: z.coerce
     .number()
@@ -105,6 +128,8 @@ module.exports = {
   listConversationsQuerySchema,
   registerSchema,
   loginSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
   validateBody,
   validateQuery,
   validateObjectId,
