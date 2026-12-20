@@ -6,6 +6,7 @@ import DataTable from "@/components/admin/DataTable";
 import SlideOverDrawer from "@/components/admin/SlideOverDrawer";
 import { DonutBreakdownChart } from "@/components/admin/AdminCharts";
 import Button from "@/components/ui/Button";
+import SearchableSelect from "@/components/ui/SearchableSelect";
 import { adminService } from "@/services/admin.service";
 
 export default function AdminActivityLogsPage() {
@@ -89,20 +90,26 @@ export default function AdminActivityLogsPage() {
     <AdminShell title="Activity Logs (Append-Only)" allowedRoles={["admin"]}>
       <div className="space-y-4">
         <div className="flex items-center gap-2">
-          <select
+          <SearchableSelect
             value={targetType}
-            onChange={(e) => {
+            onChange={(val) => {
               setPage(1);
-              setTargetType(e.target.value);
+              setTargetType(val);
             }}
-            className="h-8 rounded-md border border-[#E5E7EB] bg-white px-2 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
-          >
-            <option value="">All target types</option>
-            <option value="user">User</option>
-            <option value="ticket">Ticket</option>
-            <option value="knowledge_document">Knowledge Document</option>
-            <option value="settings">Settings</option>
-          </select>
+            ariaLabel="Filter activity logs by target type"
+            placeholder="All target types"
+            className="w-48"
+            options={[
+              { value: "", label: "All target types" },
+              { value: "user", label: "User" },
+              { value: "ticket", label: "Ticket" },
+              { value: "order", label: "Order" },
+              { value: "conversation", label: "Conversation" },
+              { value: "message", label: "Message" },
+              { value: "knowledge_document", label: "Knowledge Document" },
+              { value: "settings", label: "Settings" },
+            ]}
+          />
         </div>
 
         {error && (

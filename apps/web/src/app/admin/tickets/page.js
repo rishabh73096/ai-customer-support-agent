@@ -8,6 +8,8 @@ import SlideOverDrawer from "@/components/admin/SlideOverDrawer";
 import { DonutBreakdownChart } from "@/components/admin/AdminCharts";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
+import SearchableSelect from "@/components/ui/SearchableSelect";
 import { adminService } from "@/services/admin.service";
 
 const STATUS_OPTIONS = [
@@ -179,7 +181,7 @@ export default function AdminTicketsPage() {
     <AdminShell title="Support Ticket Management">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
-          <input
+          <Input
             type="search"
             value={search}
             onChange={(e) => {
@@ -187,36 +189,41 @@ export default function AdminTicketsPage() {
               setSearch(e.target.value);
             }}
             placeholder="Search ID, subject, customer..."
-            className="h-8 w-full rounded-md border border-[#E5E7EB] bg-white px-2.5 text-xs dark:border-[#1E293B] dark:bg-[#13192B] sm:w-56"
+            className="sm:w-56"
           />
-          <select
+          <SearchableSelect
             value={statusFilter}
-            onChange={(e) => {
+            onChange={(val) => {
               setPage(1);
-              setStatusFilter(e.target.value);
+              setStatusFilter(val);
             }}
-            className="h-8 rounded-md border border-[#E5E7EB] bg-white px-2 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
-          >
-            <option value="">All statuses</option>
-            {STATUS_OPTIONS.map((s) => (
-              <option key={s} value={s}>
-                {s.replace(/_/g, " ")}
-              </option>
-            ))}
-          </select>
-          <select
+            ariaLabel="Filter tickets by status"
+            placeholder="All statuses"
+            className="w-44"
+            options={[
+              { value: "", label: "All statuses" },
+              ...STATUS_OPTIONS.map((s) => ({
+                value: s,
+                label: s.replace(/_/g, " "),
+              })),
+            ]}
+          />
+          <SearchableSelect
             value={priorityFilter}
-            onChange={(e) => {
+            onChange={(val) => {
               setPage(1);
-              setPriorityFilter(e.target.value);
+              setPriorityFilter(val);
             }}
-            className="h-8 rounded-md border border-[#E5E7EB] bg-white px-2 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
-          >
-            <option value="">All priorities</option>
-            <option value="low">Low</option>
-            <option value="medium">Medium</option>
-            <option value="high">High</option>
-          </select>
+            ariaLabel="Filter tickets by priority"
+            placeholder="All priorities"
+            className="w-36"
+            options={[
+              { value: "", label: "All priorities" },
+              { value: "low", label: "Low" },
+              { value: "medium", label: "Medium" },
+              { value: "high", label: "High" },
+            ]}
+          />
         </div>
 
         {error && (
@@ -279,71 +286,74 @@ export default function AdminTicketsPage() {
 
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               <div>
-                <label className="block text-[10px] font-medium text-[#6B7280] dark:text-[#94A3B8]">
+                <label className="mb-1 block text-[10px] font-medium text-[#6B7280] dark:text-[#94A3B8]">
                   Status
                 </label>
-                <select
+                <SearchableSelect
                   value={selected.status}
-                  onChange={(e) =>
+                  ariaLabel="Ticket status"
+                  className="w-full"
+                  onChange={(val) =>
                     setPendingUpdate({
                       id: selected._id,
-                      label: `Update status to "${e.target.value.replace(/_/g, " ")}"?`,
-                      payload: { status: e.target.value },
+                      label: `Update status to "${val.replace(/_/g, " ")}"?`,
+                      payload: { status: val },
                     })
                   }
-                  className="mt-1 h-8 w-full rounded-md border border-[#E5E7EB] bg-white px-2 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
-                >
-                  {STATUS_OPTIONS.map((s) => (
-                    <option key={s} value={s}>
-                      {s.replace(/_/g, " ")}
-                    </option>
-                  ))}
-                </select>
+                  options={STATUS_OPTIONS.map((s) => ({
+                    value: s,
+                    label: s.replace(/_/g, " "),
+                  }))}
+                />
               </div>
               <div>
-                <label className="block text-[10px] font-medium text-[#6B7280] dark:text-[#94A3B8]">
+                <label className="mb-1 block text-[10px] font-medium text-[#6B7280] dark:text-[#94A3B8]">
                   Priority
                 </label>
-                <select
+                <SearchableSelect
                   value={selected.priority}
-                  onChange={(e) =>
+                  ariaLabel="Ticket priority"
+                  className="w-full"
+                  searchable={false}
+                  onChange={(val) =>
                     setPendingUpdate({
                       id: selected._id,
-                      label: `Change priority to "${e.target.value}"?`,
-                      payload: { priority: e.target.value },
+                      label: `Change priority to "${val}"?`,
+                      payload: { priority: val },
                     })
                   }
-                  className="mt-1 h-8 w-full rounded-md border border-[#E5E7EB] bg-white px-2 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
-                >
-                  <option value="low">low</option>
-                  <option value="medium">medium</option>
-                  <option value="high">high</option>
-                </select>
+                  options={[
+                    { value: "low", label: "low" },
+                    { value: "medium", label: "medium" },
+                    { value: "high", label: "high" },
+                  ]}
+                />
               </div>
               <div>
-                <label className="block text-[10px] font-medium text-[#6B7280] dark:text-[#94A3B8]">
+                <label className="mb-1 block text-[10px] font-medium text-[#6B7280] dark:text-[#94A3B8]">
                   Assign Agent
                 </label>
-                <select
+                <SearchableSelect
                   value={selected.assignedTo?._id || ""}
-                  onChange={(e) =>
+                  ariaLabel="Assign ticket to agent"
+                  className="w-full"
+                  onChange={(val) =>
                     setPendingUpdate({
                       id: selected._id,
-                      label: e.target.value
+                      label: val
                         ? "Assign this ticket to the selected agent?"
                         : "Unassign this ticket?",
-                      payload: { assignedTo: e.target.value || null },
+                      payload: { assignedTo: val || null },
                     })
                   }
-                  className="mt-1 h-8 w-full rounded-md border border-[#E5E7EB] bg-white px-2 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
-                >
-                  <option value="">Unassigned</option>
-                  {agents.map((a) => (
-                    <option key={a._id} value={a._id}>
-                      {a.name} ({a.role})
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: "", label: "Unassigned" },
+                    ...agents.map((a) => ({
+                      value: a._id,
+                      label: `${a.name} (${a.role})`,
+                    })),
+                  ]}
+                />
               </div>
             </div>
 

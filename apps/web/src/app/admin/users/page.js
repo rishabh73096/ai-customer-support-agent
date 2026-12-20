@@ -8,6 +8,8 @@ import SlideOverDrawer from "@/components/admin/SlideOverDrawer";
 import { DonutBreakdownChart } from "@/components/admin/AdminCharts";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
+import SearchableSelect from "@/components/ui/SearchableSelect";
 import { adminService } from "@/services/admin.service";
 
 export default function AdminUsersPage() {
@@ -142,22 +144,25 @@ export default function AdminUsersPage() {
                 {r.isActive !== false ? "Deactivate" : "Activate"}
               </Button>
               {r.role !== "admin" && (
-                <select
-                  aria-label={`Change role for ${r.email}`}
-                  value={r.role === "user" ? "customer" : r.role}
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={(e) =>
-                    setConfirmAction({
-                      type: "role",
-                      user: r,
-                      nextRole: e.target.value,
-                    })
-                  }
-                  className="h-8 rounded-md border border-[#E5E7EB] bg-white px-2 text-xs dark:border-[#1E293B] dark:bg-[#0D1321]"
-                >
-                  <option value="customer">customer</option>
-                  <option value="support_agent">support_agent</option>
-                </select>
+                <div onClick={(e) => e.stopPropagation()}>
+                  <SearchableSelect
+                    ariaLabel={`Change role for ${r.email}`}
+                    value={r.role === "user" ? "customer" : r.role}
+                    searchable={false}
+                    className="w-36"
+                    onChange={(nextRole) =>
+                      setConfirmAction({
+                        type: "role",
+                        user: r,
+                        nextRole,
+                      })
+                    }
+                    options={[
+                      { value: "customer", label: "customer" },
+                      { value: "support_agent", label: "support_agent" },
+                    ]}
+                  />
+                </div>
               )}
             </>
           )}
@@ -170,7 +175,7 @@ export default function AdminUsersPage() {
     <AdminShell title="User Management" allowedRoles={["admin"]}>
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
-          <input
+          <Input
             type="search"
             value={search}
             onChange={(e) => {
@@ -178,33 +183,39 @@ export default function AdminUsersPage() {
               setSearch(e.target.value);
             }}
             placeholder="Search name or email..."
-            className="h-8 w-full rounded-md border border-[#E5E7EB] bg-white px-2.5 text-xs dark:border-[#1E293B] dark:bg-[#13192B] sm:w-56"
+            className="sm:w-56"
           />
-          <select
+          <SearchableSelect
             value={roleFilter}
-            onChange={(e) => {
+            onChange={(val) => {
               setPage(1);
-              setRoleFilter(e.target.value);
+              setRoleFilter(val);
             }}
-            className="h-8 rounded-md border border-[#E5E7EB] bg-white px-2 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
-          >
-            <option value="">All roles</option>
-            <option value="customer">Customer</option>
-            <option value="support_agent">Support Agent</option>
-            <option value="admin">Admin</option>
-          </select>
-          <select
+            ariaLabel="Filter users by role"
+            placeholder="All roles"
+            className="w-40"
+            options={[
+              { value: "", label: "All roles" },
+              { value: "customer", label: "Customer" },
+              { value: "support_agent", label: "Support Agent" },
+              { value: "admin", label: "Admin" },
+            ]}
+          />
+          <SearchableSelect
             value={statusFilter}
-            onChange={(e) => {
+            onChange={(val) => {
               setPage(1);
-              setStatusFilter(e.target.value);
+              setStatusFilter(val);
             }}
-            className="h-8 rounded-md border border-[#E5E7EB] bg-white px-2 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
-          >
-            <option value="">All statuses</option>
-            <option value="true">Active</option>
-            <option value="false">Inactive</option>
-          </select>
+            ariaLabel="Filter users by status"
+            placeholder="All statuses"
+            className="w-36"
+            options={[
+              { value: "", label: "All statuses" },
+              { value: "true", label: "Active" },
+              { value: "false", label: "Inactive" },
+            ]}
+          />
         </div>
 
         {error && (

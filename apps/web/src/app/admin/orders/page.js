@@ -8,6 +8,8 @@ import SlideOverDrawer from "@/components/admin/SlideOverDrawer";
 import { DonutBreakdownChart } from "@/components/admin/AdminCharts";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
+import SearchableSelect from "@/components/ui/SearchableSelect";
 import { adminService } from "@/services/admin.service";
 
 const MAX_SPREADSHEET_BYTES = 5 * 1024 * 1024;
@@ -211,7 +213,7 @@ export default function AdminOrdersPage() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <input
+            <Input
               type="search"
               value={search}
               onChange={(e) => {
@@ -219,23 +221,22 @@ export default function AdminOrdersPage() {
                 setSearch(e.target.value);
               }}
               placeholder="Search order ID, tracking, customer..."
-              className="h-8 w-full rounded-md border border-[#E5E7EB] bg-white px-2.5 text-xs dark:border-[#1E293B] dark:bg-[#13192B] sm:w-64"
+              className="sm:w-64"
             />
-            <select
+            <SearchableSelect
               value={statusFilter}
-              onChange={(e) => {
+              onChange={(val) => {
                 setPage(1);
-                setStatusFilter(e.target.value);
+                setStatusFilter(val);
               }}
-              className="h-8 rounded-md border border-[#E5E7EB] bg-white px-2 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
-            >
-              <option value="">All statuses</option>
-              {ORDER_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
+              ariaLabel="Filter orders by status"
+              placeholder="All statuses"
+              className="w-44"
+              options={[
+                { value: "", label: "All statuses" },
+                ...ORDER_STATUSES.map((s) => ({ value: s, label: s })),
+              ]}
+            />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

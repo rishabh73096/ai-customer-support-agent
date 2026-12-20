@@ -9,6 +9,8 @@ import { DonutBreakdownChart } from "@/components/admin/AdminCharts";
 import MarkdownContent from "@/components/chat/MarkdownContent";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
+import SearchableSelect from "@/components/ui/SearchableSelect";
 import { adminService } from "@/services/admin.service";
 
 function deduplicateSources(sources = []) {
@@ -181,7 +183,7 @@ export default function AdminConversationsPage() {
     <AdminShell title="Conversation Management">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
-          <input
+          <Input
             type="search"
             value={search}
             onChange={(e) => {
@@ -189,20 +191,23 @@ export default function AdminConversationsPage() {
               setSearch(e.target.value);
             }}
             placeholder="Search title or customer..."
-            className="h-8 w-full rounded-md border border-[#E5E7EB] bg-white px-2.5 text-xs dark:border-[#1E293B] dark:bg-[#13192B] sm:w-56"
+            className="sm:w-56"
           />
-          <select
+          <SearchableSelect
             value={status}
-            onChange={(e) => {
+            onChange={(val) => {
               setPage(1);
-              setStatus(e.target.value);
+              setStatus(val);
             }}
-            className="h-8 rounded-md border border-[#E5E7EB] bg-white px-2 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
-          >
-            <option value="">All statuses</option>
-            <option value="active">Active</option>
-            <option value="closed">Closed</option>
-          </select>
+            ariaLabel="Filter conversations by status"
+            placeholder="All statuses"
+            className="w-40"
+            options={[
+              { value: "", label: "All statuses" },
+              { value: "active", label: "Active" },
+              { value: "closed", label: "Closed" },
+            ]}
+          />
         </div>
 
         {error && (

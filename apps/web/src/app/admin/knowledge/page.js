@@ -8,6 +8,8 @@ import SlideOverDrawer from "@/components/admin/SlideOverDrawer";
 import { DonutBreakdownChart } from "@/components/admin/AdminCharts";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
+import SearchableSelect from "@/components/ui/SearchableSelect";
 import { useAuth } from "@/context/AuthContext";
 import { adminService } from "@/services/admin.service";
 
@@ -144,7 +146,7 @@ export default function AdminKnowledgePage() {
     <AdminShell title="Knowledge Base Management">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
-          <input
+          <Input
             type="search"
             value={search}
             onChange={(e) => {
@@ -152,21 +154,24 @@ export default function AdminKnowledgePage() {
               setSearch(e.target.value);
             }}
             placeholder="Search document name..."
-            className="h-8 w-full rounded-md border border-[#E5E7EB] bg-white px-2.5 text-xs dark:border-[#1E293B] dark:bg-[#13192B] sm:w-56"
+            className="sm:w-56"
           />
-          <select
+          <SearchableSelect
             value={statusFilter}
-            onChange={(e) => {
+            onChange={(val) => {
               setPage(1);
-              setStatusFilter(e.target.value);
+              setStatusFilter(val);
             }}
-            className="h-8 rounded-md border border-[#E5E7EB] bg-white px-2 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
-          >
-            <option value="">All statuses</option>
-            <option value="ready">Ready</option>
-            <option value="processing">Processing</option>
-            <option value="failed">Failed</option>
-          </select>
+            ariaLabel="Filter documents by status"
+            placeholder="All statuses"
+            className="w-40"
+            options={[
+              { value: "", label: "All statuses" },
+              { value: "ready", label: "Ready" },
+              { value: "processing", label: "Processing" },
+              { value: "failed", label: "Failed" },
+            ]}
+          />
         </div>
 
         {error && (
