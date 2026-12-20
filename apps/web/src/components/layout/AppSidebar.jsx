@@ -19,6 +19,7 @@ export default function AppSidebar({
   onRetryLoad,
   legacyLocalCount = 0,
   onClearLegacyData,
+  onGoHome,
   isOpen,
   onClose,
 }) {
@@ -39,7 +40,11 @@ export default function AppSidebar({
         }`}
       >
         <div className="flex h-14 items-center justify-between border-b border-[#23293A] px-4">
-          <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={onGoHome}
+            className="flex items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6366F1] rounded"
+          >
             <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[#4F46E5] text-white">
               <LifeBuoy className="h-4 w-4" aria-hidden="true" />
             </span>
@@ -51,7 +56,7 @@ export default function AppSidebar({
                 Support Desk
               </span>
             </div>
-          </div>
+          </button>
 
           <IconButton
             label="Close sidebar"

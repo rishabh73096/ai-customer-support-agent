@@ -5,10 +5,12 @@ import AppSidebar from "./AppSidebar";
 import ChatHeader from "./ChatHeader";
 import ChatWindow from "@/components/chat/ChatWindow";
 import MessageComposer from "@/components/chat/MessageComposer";
+import SupportLanding from "@/components/landing/SupportLanding";
 import { useConversations } from "@/hooks/useConversations";
 import { useChat } from "@/hooks/useChat";
 
 export default function ChatLayout() {
+  const [view, setView] = useState("landing");
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   const {
@@ -72,7 +74,23 @@ export default function ChatLayout() {
     setIsSidebarOpen(false);
   };
 
+  const handleLandingSearch = (query) => {
+    clearChatError();
+    createNewConversation();
+    setView("chat");
+    sendMessage(query, { forceNew: true });
+  };
+
   const activeError = chatError?.message || conversationError || null;
+
+  if (view === "landing") {
+    return (
+      <SupportLanding
+        onSearchSubmit={handleLandingSearch}
+        onOpenChat={() => setView("chat")}
+      />
+    );
+  }
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-[#F6F7FB] text-[#111827]">
@@ -89,6 +107,7 @@ export default function ChatLayout() {
         onRetryLoad={reloadConversations}
         legacyLocalCount={legacyLocalCount}
         onClearLegacyData={clearLegacyLocalData}
+        onGoHome={() => setView("landing")}
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
       />

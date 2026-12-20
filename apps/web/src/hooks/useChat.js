@@ -47,7 +47,7 @@ export function useChat({
   }, []);
 
   const sendMessage = useCallback(
-    async (rawContent) => {
+    async (rawContent, { forceNew = false } = {}) => {
       const content = rawContent.trim();
       if (!content) return;
       if (content.length > MAX_MESSAGE_LENGTH) {
@@ -78,7 +78,7 @@ export function useChat({
         timestamp: formatMessageTimestamp(),
       };
 
-      let targetConvId = activeConversationId;
+      let targetConvId = forceNew ? null : activeConversationId;
       if (targetConvId) {
         appendOptimisticMessage(targetConvId, optimisticUserMsg);
         setStreamingConversationId(targetConvId);
@@ -92,7 +92,7 @@ export function useChat({
 
       try {
         await streamChatMessage({
-          conversationId: activeConversationId || undefined,
+          conversationId: targetConvId || undefined,
           message: content,
           signal: controller.signal,
           onStart: ({ conversationId, userMessage }) => {
