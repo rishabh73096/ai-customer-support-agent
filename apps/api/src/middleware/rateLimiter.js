@@ -1,0 +1,34 @@
+const { rateLimit } = require("express-rate-limit");
+
+const chatRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      code: "RATE_LIMITED",
+      message: "Too many chat requests. Please wait a moment and try again.",
+    },
+  },
+});
+
+const apiRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      code: "RATE_LIMITED",
+      message: "Too many requests. Please slow down.",
+    },
+  },
+});
+
+module.exports = {
+  chatRateLimiter,
+  apiRateLimiter,
+};
