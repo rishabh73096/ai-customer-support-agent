@@ -1,4 +1,6 @@
 const adminService = require("../services/admin/admin.service");
+const orderAdminService = require("../services/admin/orderAdmin.service");
+const ApiError = require("../utils/ApiError");
 
 async function getDashboard(req, res, next) {
   try {
@@ -65,6 +67,43 @@ async function listConversations(req, res, next) {
 async function getConversationDetails(req, res, next) {
   try {
     const data = await adminService.getConversationDetails(req.params.id);
+    return res.status(200).json({ success: true, data });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function deleteConversation(req, res, next) {
+  try {
+    const data = await adminService.deleteConversation({
+      actorId: req.user.id,
+      conversationId: req.params.id,
+    });
+    return res.status(200).json({ success: true, data });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function deleteConversationMessage(req, res, next) {
+  try {
+    const data = await adminService.deleteConversationMessage({
+      actorId: req.user.id,
+      conversationId: req.params.id,
+      messageId: req.params.messageId,
+    });
+    return res.status(200).json({ success: true, data });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function deleteTicket(req, res, next) {
+  try {
+    const data = await adminService.deleteTicket({
+      actorId: req.user.id,
+      ticketId: req.params.id,
+    });
     return res.status(200).json({ success: true, data });
   } catch (err) {
     return next(err);
@@ -188,6 +227,43 @@ async function updateSettings(req, res, next) {
   }
 }
 
+async function listOrders(req, res, next) {
+  try {
+    const data = await orderAdminService.listOrders(req.query);
+    return res.status(200).json({ success: true, data });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function importOrders(req, res, next) {
+  try {
+    if (!req.file) {
+      throw new ApiError(400, "Please upload an Excel (.xlsx) or CSV (.csv) file.", "FILE_REQUIRED");
+    }
+    const data = await orderAdminService.importOrdersFromSpreadsheet({
+      actorId: req.user.id,
+      buffer: req.file.buffer,
+      originalName: req.file.originalname,
+    });
+    return res.status(200).json({ success: true, data });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function deleteOrder(req, res, next) {
+  try {
+    const data = await orderAdminService.deleteOrder({
+      actorId: req.user.id,
+      id: req.params.id,
+    });
+    return res.status(200).json({ success: true, data });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   getDashboard,
   listUsers,
@@ -196,9 +272,12 @@ module.exports = {
   updateUserRole,
   listConversations,
   getConversationDetails,
+  deleteConversation,
+  deleteConversationMessage,
   listTickets,
   getTicketDetails,
   updateTicket,
+  deleteTicket,
   addTicketNote,
   listKnowledge,
   retryKnowledge,
@@ -207,4 +286,7 @@ module.exports = {
   listActivityLogs,
   getSettings,
   updateSettings,
+  listOrders,
+  importOrders,
+  deleteOrder,
 };

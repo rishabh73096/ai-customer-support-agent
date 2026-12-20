@@ -385,6 +385,75 @@ async function getConversationDetails(conversationId) {
   };
 }
 
+async function deleteConversation({ actorId, conversationId }) {
+  assertDatabaseReady();
+  const conversation = await Conversation.findByIdAndDelete(conversationId).lean();
+  if (!conversation) {
+    throw new ApiError(404, "Conversation not found.", "CONVERSATION_NOT_FOUND");
+  }
+
+  await Message.deleteMany({ conversationId });
+
+  await recordActivity({
+    actorId,
+    action: "conversation.deleted",
+    targetType: "conversation",
+    targetId: String(conversation._id),
+    metadata: { title: conversation.title },
+  });
+
+  return { deletedId: String(conversation._id) };
+}
+
+async function deleteConversationMessage({ actorId, conversationId, messageId }) {
+  assertDatabaseReady();
+  const deleted = await Message.findOneAndDelete({
+    _id: messageId,
+    conversationId,
+  }).lean();
+
+  if (!deleted) {
+    throw new ApiError(404, "Message not found.", "MESSAGE_NOT_FOUND");
+  }
+
+  const latest = await Message.findOne({ conversationId })
+    .sort({ createdAt: -1 })
+    .select("createdAt")
+    .lean();
+
+  await Conversation.findByIdAndUpdate(conversationId, {
+    lastMessageAt: latest?.createdAt || null,
+  });
+
+  await recordActivity({
+    actorId,
+    action: "message.deleted",
+    targetType: "message",
+    targetId: String(deleted._id),
+    metadata: { conversationId: String(conversationId), role: deleted.role },
+  });
+
+  return { deletedId: String(deleted._id), conversationId: String(conversationId) };
+}
+
+async function deleteTicket({ actorId, ticketId }) {
+  assertDatabaseReady();
+  const ticket = await SupportTicket.findByIdAndDelete(ticketId).lean();
+  if (!ticket) {
+    throw new ApiError(404, "Support ticket not found.", "TICKET_NOT_FOUND");
+  }
+
+  await recordActivity({
+    actorId,
+    action: "ticket.deleted",
+    targetType: "ticket",
+    targetId: ticket.ticketId || String(ticket._id),
+    metadata: { subject: ticket.subject },
+  });
+
+  return { deletedId: String(ticket._id), ticketId: ticket.ticketId };
+}
+
 async function listTickets(query = {}) {
   assertDatabaseReady();
   const { page, limit, skip } = parsePagination(query);
@@ -877,9 +946,12 @@ module.exports = {
   updateUserRole,
   listConversations,
   getConversationDetails,
+  deleteConversation,
+  deleteConversationMessage,
   listTickets,
   getTicketDetails,
   updateTicket,
+  deleteTicket,
   addTicketInternalNote,
   listKnowledgeDocuments,
   retryKnowledgeDocument,

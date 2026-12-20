@@ -28,6 +28,7 @@ export default function AdminTicketsPage() {
   const [priorityFilter, setPriorityFilter] = useState("");
   const [selected, setSelected] = useState(null);
   const [pendingUpdate, setPendingUpdate] = useState(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState(null);
   const [isMutating, setIsMutating] = useState(false);
   const [noteInput, setNoteInput] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -84,6 +85,24 @@ export default function AdminTicketsPage() {
     } catch (err) {
       setError(err?.message || "Failed to update ticket.");
       setPendingUpdate(null);
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!pendingDeleteId) return;
+    setIsMutating(true);
+    setError(null);
+    try {
+      await adminService.deleteTicket(pendingDeleteId);
+      if (selected?._id === pendingDeleteId) {
+        setSelected(null);
+      }
+      setPendingDeleteId(null);
+      await loadTickets();
+    } catch (err) {
+      setError(err?.message || "Failed to delete ticket.");
     } finally {
       setIsMutating(false);
     }
@@ -364,6 +383,16 @@ export default function AdminTicketsPage() {
                 </Button>
               </form>
             </div>
+
+            <div className="flex justify-end border-t border-[#E5E7EB] pt-3 dark:border-[#1E293B]">
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => setPendingDeleteId(selected._id)}
+              >
+                Delete Ticket
+              </Button>
+            </div>
           </div>
         )}
       </SlideOverDrawer>
@@ -377,6 +406,17 @@ export default function AdminTicketsPage() {
         isLoading={isMutating}
         onConfirm={handleConfirmUpdate}
         onCancel={() => setPendingUpdate(null)}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(pendingDeleteId)}
+        title="Delete Support Ticket"
+        message="Are you sure you want to permanently delete this support ticket?"
+        confirmLabel="Yes, Delete"
+        cancelLabel="No"
+        isLoading={isMutating}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setPendingDeleteId(null)}
       />
     </AdminShell>
   );

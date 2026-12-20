@@ -28,15 +28,19 @@ async function prepareConversationAndContext({
   signal,
 }) {
   assertDatabaseReady();
-  await usageService.assertUserWithinBudget(userId);
 
   let conversation;
   if (conversationId) {
-    conversation = await Conversation.findOne({ _id: conversationId, userId });
+    const [, existingConversation] = await Promise.all([
+      usageService.assertUserWithinBudget(userId),
+      Conversation.findOne({ _id: conversationId, userId }),
+    ]);
+    conversation = existingConversation;
     if (!conversation) {
       throw new ApiError(404, "Conversation not found.", "CONVERSATION_NOT_FOUND");
     }
   } else {
+    await usageService.assertUserWithinBudget(userId);
     conversation = await Conversation.create({
       userId,
       title: generateConversationTitle(message),
@@ -46,9 +50,9 @@ async function prepareConversationAndContext({
   }
 
   const historyLimit = Math.max(0, env.maxContextMessages - 1);
-  const recentHistory =
+  const [recentHistory, ragResult] = await Promise.all([
     historyLimit > 0
-      ? await Message.find({
+      ? Message.find({
           conversationId: conversation._id,
           userId,
           status: "completed",
@@ -56,35 +60,59 @@ async function prepareConversationAndContext({
           .sort({ createdAt: -1 })
           .limit(historyLimit)
           .lean()
-      : [];
+      : Promise.resolve([]),
+    knowledgeService.retrieveRelevantContext(message, {
+      userId,
+      signal,
+    }),
+  ]);
 
-  const chronologicalHistory = recentHistory.reverse();
+  const { contextBlock, sources } = ragResult;
 
-  const userMessage = await Message.create({
-    userId,
-    conversationId: conversation._id,
-    role: "user",
-    content: message,
-    status: "completed",
+  const chronologicalHistory = recentHistory.reverse().filter((item, idx, arr) => {
+    // Collapse consecutive identical user messages (e.g. from retries after a failed turn)
+    if (
+      item.role === "user" &&
+      idx > 0 &&
+      arr[idx - 1].role === "user" &&
+      arr[idx - 1].content === item.content
+    ) {
+      return false;
+    }
+    return true;
   });
 
+  // Also avoid duplicating the latest user message if it matches an unanswered trailing user turn
+  const lastHistoryItem = chronologicalHistory[chronologicalHistory.length - 1];
+  const filteredHistory =
+    lastHistoryItem &&
+    lastHistoryItem.role === "user" &&
+    lastHistoryItem.content === message
+      ? chronologicalHistory.slice(0, -1)
+      : chronologicalHistory;
+
   if (
-    chronologicalHistory.length === 0 &&
+    filteredHistory.length === 0 &&
     (!conversation.title || conversation.title === "New conversation")
   ) {
     conversation.title = generateConversationTitle(message);
   }
-  conversation.lastMessageAt = userMessage.createdAt || new Date();
-  await conversation.save();
+  const now = new Date();
+  conversation.lastMessageAt = now;
 
-  const { contextBlock, sources } =
-    await knowledgeService.retrieveRelevantContext(message, {
+  const [userMessage] = await Promise.all([
+    Message.create({
       userId,
-      signal,
-    });
+      conversationId: conversation._id,
+      role: "user",
+      content: message,
+      status: "completed",
+    }),
+    conversation.save(),
+  ]);
 
   const input = [
-    ...chronologicalHistory.map((item) => ({
+    ...filteredHistory.map((item) => ({
       role: item.role,
       content: item.content,
     })),

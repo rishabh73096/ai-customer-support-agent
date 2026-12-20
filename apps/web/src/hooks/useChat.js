@@ -116,6 +116,7 @@ export function useChat({
                 id: tempAssistantId,
                 role: "assistant",
                 content: text,
+                isStreaming: true,
                 timestamp: formatMessageTimestamp(),
               });
             } else {

@@ -6,6 +6,7 @@ import DataTable from "@/components/admin/DataTable";
 import StatusBadge from "@/components/admin/StatusBadge";
 import SlideOverDrawer from "@/components/admin/SlideOverDrawer";
 import { DonutBreakdownChart } from "@/components/admin/AdminCharts";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 import Button from "@/components/ui/Button";
 import { adminService } from "@/services/admin.service";
 
@@ -16,6 +17,8 @@ export default function AdminConversationsPage() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [selected, setSelected] = useState(null);
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -53,6 +56,42 @@ export default function AdminConversationsPage() {
     }
   };
 
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete) return;
+    setIsDeleting(true);
+    setError(null);
+    try {
+      if (pendingDelete.type === "conversation") {
+        await adminService.deleteConversation(pendingDelete.id);
+        if (selected?._id === pendingDelete.id) {
+          setSelected(null);
+        }
+        await loadConversations();
+      } else if (pendingDelete.type === "message") {
+        await adminService.deleteConversationMessage(
+          pendingDelete.conversationId,
+          pendingDelete.messageId
+        );
+        setSelected((prev) =>
+          prev
+            ? {
+                ...prev,
+                messages: (prev.messages || []).filter(
+                  (m) => m._id !== pendingDelete.messageId
+                ),
+              }
+            : null
+        );
+        await loadConversations();
+      }
+      setPendingDelete(null);
+    } catch (err) {
+      setError(err?.message || "Failed to delete item.");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   const columns = [
     {
       key: "title",
@@ -82,24 +121,41 @@ export default function AdminConversationsPage() {
     },
     {
       key: "actions",
-      label: "Inspect",
+      label: "Actions",
       render: (r) => (
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={(e) => {
-            e.stopPropagation();
-            handleInspect(r._id);
-          }}
-        >
-          View Messages
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleInspect(r._id);
+            }}
+          >
+            View
+          </Button>
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={(e) => {
+              e.stopPropagation();
+              setPendingDelete({
+                type: "conversation",
+                id: r._id,
+                title: "Delete Conversation",
+                message: `Delete "${r.title}" and all its messages? This cannot be undone.`,
+              });
+            }}
+          >
+            Delete
+          </Button>
+        </div>
       ),
     },
   ];
 
   return (
-    <AdminShell title="Conversation Management (Read-Only)">
+    <AdminShell title="Conversation Management">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <input
@@ -166,6 +222,25 @@ export default function AdminConversationsPage() {
       >
         {selected && (
           <div className="space-y-3">
+            <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-2.5 dark:border-[#1E293B]">
+              <span className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                {(selected.messages || []).length} message(s)
+              </span>
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() =>
+                  setPendingDelete({
+                    type: "conversation",
+                    id: selected._id,
+                    title: "Delete Conversation",
+                    message: `Delete "${selected.title}" and all its messages? This cannot be undone.`,
+                  })
+                }
+              >
+                Delete Conversation
+              </Button>
+            </div>
             {(selected.messages || []).length === 0 ? (
               <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
                 No messages in this conversation.
@@ -183,6 +258,21 @@ export default function AdminConversationsPage() {
                       <span className="text-[10px] text-[#9CA3AF]">
                         {new Date(m.createdAt).toLocaleTimeString()}
                       </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPendingDelete({
+                            type: "message",
+                            conversationId: selected._id,
+                            messageId: m._id,
+                            title: "Delete Message",
+                            message: `Delete this ${m.role} message from the conversation?`,
+                          })
+                        }
+                        className="rounded px-1.5 py-0.5 text-[10px] font-medium text-[#DC2626] hover:bg-[#FEF2F2] dark:text-[#F87171] dark:hover:bg-[#2A1215]"
+                      >
+                        Delete
+                      </button>
                     </div>
                   </div>
                   <p className="mt-1.5 whitespace-pre-wrap">{m.content}</p>
@@ -217,6 +307,17 @@ export default function AdminConversationsPage() {
           </div>
         )}
       </SlideOverDrawer>
+
+      <ConfirmModal
+        isOpen={Boolean(pendingDelete)}
+        title={pendingDelete?.title || "Confirm Delete"}
+        message={pendingDelete?.message || "Are you sure you want to delete this?"}
+        confirmLabel="Yes, Delete"
+        cancelLabel="No"
+        isLoading={isDeleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setPendingDelete(null)}
+      />
     </AdminShell>
   );
 }

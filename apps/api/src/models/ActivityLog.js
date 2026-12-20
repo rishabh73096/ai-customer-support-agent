@@ -16,7 +16,15 @@ const activityLogSchema = new mongoose.Schema(
     },
     targetType: {
       type: String,
-      enum: ["user", "ticket", "knowledge_document", "settings"],
+      enum: [
+        "user",
+        "ticket",
+        "knowledge_document",
+        "settings",
+        "conversation",
+        "message",
+        "order",
+      ],
       required: true,
       index: true,
     },

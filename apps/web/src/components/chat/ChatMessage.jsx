@@ -4,6 +4,7 @@ import MarkdownContent from "./MarkdownContent";
 
 export default function ChatMessage({ message }) {
   const isUser = message.role === "user";
+  const isStreaming = !isUser && Boolean(message.isStreaming);
 
   return (
     <div
@@ -28,10 +29,20 @@ export default function ChatMessage({ message }) {
           className={`rounded-lg px-3 py-2 text-[13px] leading-relaxed ${
             isUser
               ? "bg-[#2563EB] text-white whitespace-pre-wrap"
-              : "bg-white text-[#111827] border border-[#E5E7EB] shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:bg-[#13192B] dark:text-[#F3F4F6] dark:border-[#1E293B]"
+              : `bg-white text-[#111827] border shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:bg-[#13192B] dark:text-[#F3F4F6] ${
+                  isStreaming
+                    ? "border-[#2563EB]/40 dark:border-[#60A5FA]/40"
+                    : "border-[#E5E7EB] dark:border-[#1E293B]"
+                }`
           }`}
         >
           {isUser ? message.content : <MarkdownContent content={message.content} />}
+          {isStreaming && (
+            <div className="mt-2 flex items-center gap-1.5 border-t border-[#E5E7EB]/70 pt-1.5 text-[11px] font-medium text-[#2563EB] dark:border-[#1E293B] dark:text-[#60A5FA]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#2563EB] animate-pulse dark:bg-[#60A5FA]" />
+              <span>Generating...</span>
+            </div>
+          )}
         </div>
         {!isUser && Array.isArray(message.sources) && message.sources.length > 0 && (
           <div className="flex flex-wrap gap-1 px-1 pt-0.5">

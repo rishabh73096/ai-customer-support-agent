@@ -5,6 +5,7 @@ const adminController = require("../controllers/admin.controller");
 const { authenticate, requireRoles } = require("../middleware/auth.middleware");
 const { apiRateLimiter } = require("../middleware/rateLimiter");
 const { validateBody, validateObjectId } = require("../middleware/validate");
+const { handleSpreadsheetUpload } = require("../middleware/upload");
 
 const router = express.Router();
 
@@ -92,7 +93,7 @@ router.patch(
   adminController.updateUserRole
 );
 
-// Conversations (read-only for admin + support_agent)
+// Conversations (view for admin + support_agent; delete for admin only)
 router.get(
   "/conversations",
   requireRoles("admin", "support_agent"),
@@ -103,6 +104,19 @@ router.get(
   requireRoles("admin", "support_agent"),
   validateObjectId("id"),
   adminController.getConversationDetails
+);
+router.delete(
+  "/conversations/:id",
+  requireRoles("admin"),
+  validateObjectId("id"),
+  adminController.deleteConversation
+);
+router.delete(
+  "/conversations/:id/messages/:messageId",
+  requireRoles("admin"),
+  validateObjectId("id"),
+  validateObjectId("messageId"),
+  adminController.deleteConversationMessage
 );
 
 // Support Tickets (admin + support_agent)
@@ -130,6 +144,12 @@ router.post(
   validateObjectId("id"),
   validateBody(ticketNoteSchema),
   adminController.addTicketNote
+);
+router.delete(
+  "/tickets/:id",
+  requireRoles("admin"),
+  validateObjectId("id"),
+  adminController.deleteTicket
 );
 
 // Knowledge Base (view for admin + support_agent; retry/delete for admin only)
@@ -164,6 +184,25 @@ router.patch(
   requireRoles("admin"),
   validateBody(updateSettingsSchema),
   adminController.updateSettings
+);
+
+// Orders (view for admin + support_agent; import/delete for admin only)
+router.get(
+  "/orders",
+  requireRoles("admin", "support_agent"),
+  adminController.listOrders
+);
+router.post(
+  "/orders/import",
+  requireRoles("admin"),
+  handleSpreadsheetUpload,
+  adminController.importOrders
+);
+router.delete(
+  "/orders/:id",
+  requireRoles("admin"),
+  validateObjectId("id"),
+  adminController.deleteOrder
 );
 
 module.exports = router;
