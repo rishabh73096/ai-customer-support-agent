@@ -1,7 +1,8 @@
 import { getAccessToken, refreshSession } from "./auth.service";
 
 const rawBaseUrl =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://ai-customer-support-agent-08qk.onrender.com/api";
 
 export const API_BASE_URL = rawBaseUrl.replace(/\/+$/, "");
 
