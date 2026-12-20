@@ -47,7 +47,7 @@ export function useChat({
   }, []);
 
   const sendMessage = useCallback(
-    async (rawContent, { forceNew = false } = {}) => {
+    async (rawContent, { forceNew = false, documentId = null } = {}) => {
       const content = rawContent.trim();
       if (!content) return;
       if (content.length > MAX_MESSAGE_LENGTH) {
@@ -93,6 +93,7 @@ export function useChat({
       try {
         await streamChatMessage({
           conversationId: targetConvId || undefined,
+          documentId: documentId || undefined,
           message: content,
           signal: controller.signal,
           onStart: ({ conversationId, userMessage }) => {
@@ -149,6 +150,7 @@ export function useChat({
           message:
             err?.message || "Failed to get a response. Please try again.",
           retryText: content,
+          retryDocumentId: documentId || null,
         });
       } finally {
         if (requestSeqRef.current === seq) {
@@ -172,8 +174,9 @@ export function useChat({
   const retryLastMessage = useCallback(() => {
     if (!chatError?.retryText) return;
     const text = chatError.retryText;
+    const retryDocumentId = chatError.retryDocumentId || null;
     setChatError(null);
-    sendMessage(text);
+    sendMessage(text, { documentId: retryDocumentId });
   }, [chatError, sendMessage]);
 
   return {

@@ -7,6 +7,7 @@ import ChatHeader from "./ChatHeader";
 import ChatWindow from "@/components/chat/ChatWindow";
 import MessageComposer from "@/components/chat/MessageComposer";
 import SupportLanding from "@/components/landing/SupportLanding";
+import { uploadKnowledgeDocument } from "@/services/knowledge.service";
 import { useAuth } from "@/context/AuthContext";
 import { useConversations } from "@/hooks/useConversations";
 import { useChat } from "@/hooks/useChat";
@@ -17,6 +18,9 @@ export default function ChatLayout() {
   const { user, isAuthenticated, isAuthLoading, logout } = useAuth();
   const [showLandingExplicitly, setShowLandingExplicitly] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [activeDocument, setActiveDocument] = useState(null);
+  const [isUploadingDoc, setIsUploadingDoc] = useState(false);
+  const [docUploadError, setDocUploadError] = useState(null);
   const { isDark, toggleTheme } = useTheme();
 
   const {
@@ -102,10 +106,38 @@ export default function ChatLayout() {
   const handleLogout = async () => {
     await logout();
     createNewConversation();
+    setActiveDocument(null);
+    setDocUploadError(null);
     setShowLandingExplicitly(false);
   };
 
-  const activeError = chatError?.message || conversationError || null;
+  const handleUploadDocument = async (file) => {
+    setIsUploadingDoc(true);
+    setDocUploadError(null);
+    try {
+      const created = await uploadKnowledgeDocument(file);
+      if (created?.status === "ready") {
+        setActiveDocument(created);
+        clearChatError();
+        createNewConversation();
+      }
+    } catch (err) {
+      setDocUploadError(err?.message || "Failed to upload document.");
+    } finally {
+      setIsUploadingDoc(false);
+    }
+  };
+
+  const handleSendMessage = (content, opts = {}) => {
+    setDocUploadError(null);
+    sendMessage(content, {
+      ...opts,
+      documentId: activeDocument?.documentId || undefined,
+    });
+  };
+
+  const activeError =
+    docUploadError || chatError?.message || conversationError || null;
   const isLanding = !isAuthenticated || showLandingExplicitly;
 
   return (
@@ -174,15 +206,22 @@ export default function ChatLayout() {
             error={activeError}
             errorCode={chatError?.code || null}
             onRetry={chatError?.retryText ? retryLastMessage : undefined}
-            onDismissError={chatError ? clearChatError : undefined}
-            onSelectPrompt={sendMessage}
+            onDismissError={() => {
+              setDocUploadError(null);
+              clearChatError();
+            }}
+            onSelectPrompt={handleSendMessage}
           />
 
           <MessageComposer
-            onSend={sendMessage}
+            onSend={handleSendMessage}
             onStop={stopStreaming}
             isStreaming={isStreaming}
             disabled={isLoadingMessages}
+            onUploadDocument={handleUploadDocument}
+            isUploadingDocument={isUploadingDoc}
+            activeDocument={activeDocument}
+            onClearDocument={() => setActiveDocument(null)}
           />
         </main>
       </div>

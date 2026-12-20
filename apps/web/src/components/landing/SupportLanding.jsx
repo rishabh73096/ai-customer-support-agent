@@ -8,6 +8,7 @@ import {
   SearchIcon,
 } from "@/components/ui/Icons";
 import ThemeToggle from "@/components/ui/ThemeToggle";
+import PublicFooter from "@/components/layout/PublicFooter";
 
 const QUICK_TOPICS = [
   "Check the status of an order",
@@ -143,23 +144,16 @@ export default function SupportLanding({
                 {topic}
               </button>
             ))}
+            <Link
+              href={isAuthenticated ? "/knowledge" : "/login"}
+              className="rounded-full border border-[#60A5FA]/50 bg-[#2563EB]/70 px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:bg-[#2563EB]"
+            >
+              Upload PDF / Doc &amp; Chat
+            </Link>
           </div>
         </main>
 
-        <footer className="flex shrink-0 items-center justify-between border-t border-[#E5E7EB]/60 px-5 py-3 text-[11px] text-[#4B5563] dark:border-white/10 dark:text-[#94A3B8] sm:px-8">
-          <span>Risho — AI Customer Support Platform</span>
-          <nav aria-label="Legal and product links" className="flex items-center gap-4">
-            <Link href="/about" className="hover:underline">
-              About
-            </Link>
-            <Link href="/privacy" className="hover:underline">
-              Privacy Policy
-            </Link>
-            <Link href="/terms" className="hover:underline">
-              Terms of Service
-            </Link>
-          </nav>
-        </footer>
+        <PublicFooter variant="landing" />
       </div>
     </div>
   );

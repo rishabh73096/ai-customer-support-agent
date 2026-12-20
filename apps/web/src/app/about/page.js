@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { RishoMarkIcon, ArrowRightIcon } from "@/components/ui/Icons";
+import { ArrowRightIcon } from "@/components/ui/Icons";
+import PublicNavbar from "@/components/layout/PublicNavbar";
+import PublicFooter from "@/components/layout/PublicFooter";
 import { buildPageMetadata, getAbsoluteUrl } from "@/config/seo";
 
 export const metadata = buildPageMetadata({
@@ -105,36 +107,15 @@ export default function AboutPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-[#F6F7FB] text-[#111827] dark:bg-[#0B0F19] dark:text-[#F3F4F6]">
+    <div className="flex min-h-dvh flex-col bg-[#F6F7FB] text-[#111827] dark:bg-[#0B0F19] dark:text-[#F3F4F6]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
-      <header className="flex h-12 items-center justify-between border-b border-[#E5E7EB] bg-white px-4 dark:border-[#1E293B] dark:bg-[#0F1422] sm:px-6">
-        <Link href="/" className="flex items-center gap-2">
-          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#2563EB] text-white">
-            <RishoMarkIcon className="h-3.5 w-3.5" />
-          </span>
-          <span className="text-[13px] font-semibold">Risho</span>
-        </Link>
-        <nav aria-label="Header navigation" className="flex items-center gap-4 text-xs">
-          <Link
-            href="/"
-            className="text-[#4B5563] hover:text-[#111827] dark:text-[#94A3B8] dark:hover:text-white"
-          >
-            Home
-          </Link>
-          <Link
-            href="/login"
-            className="font-medium text-[#2563EB] hover:underline dark:text-[#60A5FA]"
-          >
-            Sign in
-          </Link>
-        </nav>
-      </header>
+      <PublicNavbar />
 
-      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6">
         <nav aria-label="Breadcrumb" className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
           <Link href="/" className="hover:underline">
             Home
@@ -226,6 +207,8 @@ export default function AboutPage() {
           </Link>
         </div>
       </main>
+
+      <PublicFooter />
     </div>
   );
 }

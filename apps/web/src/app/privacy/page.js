@@ -1,5 +1,5 @@
-import Link from "next/link";
-import { RishoMarkIcon } from "@/components/ui/Icons";
+import PublicNavbar from "@/components/layout/PublicNavbar";
+import PublicFooter from "@/components/layout/PublicFooter";
 import { buildPageMetadata } from "@/config/seo";
 
 export const metadata = buildPageMetadata({
@@ -11,23 +11,10 @@ export const metadata = buildPageMetadata({
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-dvh bg-[#F6F7FB] text-[#111827] dark:bg-[#0B0F19] dark:text-[#F3F4F6]">
-      <header className="flex h-12 items-center justify-between border-b border-[#E5E7EB] bg-white px-4 dark:border-[#1E293B] dark:bg-[#0F1422] sm:px-6">
-        <Link href="/" className="flex items-center gap-2">
-          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#2563EB] text-white">
-            <RishoMarkIcon className="h-3.5 w-3.5" />
-          </span>
-          <span className="text-[13px] font-semibold">Risho</span>
-        </Link>
-        <Link
-          href="/login"
-          className="text-xs font-medium text-[#2563EB] hover:underline dark:text-[#60A5FA]"
-        >
-          Back to Sign in
-        </Link>
-      </header>
+    <div className="flex min-h-dvh flex-col bg-[#F6F7FB] text-[#111827] dark:bg-[#0B0F19] dark:text-[#F3F4F6]">
+      <PublicNavbar />
 
-      <main className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-10 sm:px-6">
         <h1 className="text-2xl font-semibold tracking-tight">
           Privacy Policy
         </h1>
@@ -82,6 +69,8 @@ export default function PrivacyPage() {
           </section>
         </div>
       </main>
+
+      <PublicFooter />
     </div>
   );
 }
