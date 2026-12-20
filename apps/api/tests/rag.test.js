@@ -137,6 +137,9 @@ test("8. Embedding generation batches requests via OpenAI SDK (mocked)", async (
 test("9 & 10. Vector search filters by similarity threshold and handles no-results/missing-index gracefully", async () => {
   const origAggregate = KnowledgeChunk.aggregate;
 
+  const prevDims = env.embeddingDimensions;
+  env.embeddingDimensions = 2;
+
   KnowledgeChunk.aggregate = async () => [
     {
       userId: "6765000000000000000000aa",
@@ -179,6 +182,7 @@ test("9 & 10. Vector search filters by similarity threshold and handles no-resul
     });
     assert.deepEqual(emptyOnErr, []);
   } finally {
+    env.embeddingDimensions = prevDims;
     KnowledgeChunk.aggregate = origAggregate;
   }
 });
@@ -194,6 +198,7 @@ test("11, 12, 13, 14, 16. Grounded RAG context, unknown-answer, streaming, and t
   const origConvCreate = Conversation.create;
   const origMsgFind = Message.find;
   const origMsgCreate = Message.create;
+  const origUsageAggregate = AiUsageLog.aggregate;
   const origUsageCreate = AiUsageLog.create;
   const origSettingsFindOne = AdminSettings.findOne;
   const origDocExists = KnowledgeDocument.exists;
@@ -202,8 +207,10 @@ test("11, 12, 13, 14, 16. Grounded RAG context, unknown-answer, streaming, and t
   const prevBaseUrl = env.openaiBaseUrl;
   const prevModel = env.openaiModel;
 
+  const prevDims = env.embeddingDimensions;
   env.openaiBaseUrl = "";
   env.openaiModel = "gpt-4o-mini";
+  env.embeddingDimensions = 2;
 
   const savedMessages = [];
   dbConfig.isDatabaseConnected = () => true;
@@ -220,9 +227,11 @@ test("11, 12, 13, 14, 16. Grounded RAG context, unknown-answer, streaming, and t
     savedMessages.push(m);
     return m;
   };
+  AiUsageLog.aggregate = async () => [];
   AiUsageLog.create = async (doc) => doc;
   AdminSettings.findOne = () => ({ select: () => ({ lean: async () => null }) });
   KnowledgeDocument.exists = async () => ({ _id: "doc_ref_1" });
+
   KnowledgeChunk.aggregate = async () => [
     {
       userId: "6765000000000000000000aa",
@@ -296,6 +305,7 @@ test("11, 12, 13, 14, 16. Grounded RAG context, unknown-answer, streaming, and t
     Conversation.create = origConvCreate;
     Message.find = origMsgFind;
     Message.create = origMsgCreate;
+    AiUsageLog.aggregate = origUsageAggregate;
     AiUsageLog.create = origUsageCreate;
     AdminSettings.findOne = origSettingsFindOne;
     KnowledgeDocument.exists = origDocExists;
@@ -303,6 +313,7 @@ test("11, 12, 13, 14, 16. Grounded RAG context, unknown-answer, streaming, and t
     openaiConfig.getOpenAIClient = origGetClient;
     env.openaiBaseUrl = prevBaseUrl;
     env.openaiModel = prevModel;
+    env.embeddingDimensions = prevDims;
     delete require.cache[require.resolve("../src/services/ai/openai.service")];
     delete require.cache[require.resolve("../src/services/rag/embedding.service")];
     delete require.cache[require.resolve("../src/services/rag/knowledge.service")];

@@ -2,7 +2,6 @@ const env = require("../config/env");
 const authService = require("../services/auth.service");
 
 const REFRESH_COOKIE_NAME = "risho_refresh_token";
-const REFRESH_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 function setRefreshCookie(res, token) {
   res.cookie(REFRESH_COOKIE_NAME, token, {
@@ -10,7 +9,7 @@ function setRefreshCookie(res, token) {
     secure: env.nodeEnv === "production",
     sameSite: "lax",
     path: "/api/auth",
-    maxAge: REFRESH_COOKIE_MAX_AGE_MS,
+    maxAge: env.jwtRefreshTtlMs,
   });
 }
 

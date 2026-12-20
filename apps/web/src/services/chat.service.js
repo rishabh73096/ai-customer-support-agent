@@ -30,7 +30,7 @@ function parseSseBlock(rawBlock) {
   }
 }
 
-export async function sendChatMessage({ conversationId, message, signal }) {
+export async function sendChatMessage({ conversationId, message, documentId, signal }) {
   let response;
   try {
     response = await authFetch(`${API_BASE_URL}/chat/message`, {
@@ -40,6 +40,7 @@ export async function sendChatMessage({ conversationId, message, signal }) {
       },
       body: JSON.stringify({
         ...(conversationId ? { conversationId } : {}),
+        ...(documentId ? { documentId } : {}),
         message,
       }),
       signal,
@@ -67,6 +68,7 @@ export async function sendChatMessage({ conversationId, message, signal }) {
 export async function streamChatMessage({
   conversationId,
   message,
+  documentId,
   signal,
   onStart,
   onDelta,
@@ -82,6 +84,7 @@ export async function streamChatMessage({
       },
       body: JSON.stringify({
         ...(conversationId ? { conversationId } : {}),
+        ...(documentId ? { documentId } : {}),
         message,
       }),
       signal,

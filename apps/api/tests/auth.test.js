@@ -41,8 +41,10 @@ test("1, 2, 3, 4, 15. Register, duplicate email rejection, login, invalid passwo
   const origUserCreate = User.create;
   const origUserFindById = User.findById;
   const origRtCreate = RefreshToken.create;
-  const origRtFindDelete = RefreshToken.findOneAndDelete;
+  const origRtFindUpdate = RefreshToken.findOneAndUpdate;
+  const origRtFindOne = RefreshToken.findOne;
   const origRtDeleteOne = RefreshToken.deleteOne;
+  const origRtDeleteMany = RefreshToken.deleteMany;
 
   env.jwtAccessSecret = "test-access-secret-key";
   env.jwtRefreshSecret = "test-refresh-secret-key";
@@ -73,17 +75,38 @@ test("1, 2, 3, 4, 15. Register, duplicate email rejection, login, invalid passwo
     refreshTokens.push(doc);
     return doc;
   };
-  RefreshToken.findOneAndDelete = (query) => ({
+  RefreshToken.findOneAndUpdate = (query, update) => ({
     lean: async () => {
-      const idx = refreshTokens.findIndex((t) => t.tokenHash === query.tokenHash);
-      if (idx === -1) return null;
-      return refreshTokens.splice(idx, 1)[0];
+      const found = refreshTokens.find(
+        (t) => t.tokenHash === query.tokenHash && t.usedAt === null
+      );
+      if (!found) return null;
+      const snapshot = { ...found };
+      if (update?.$set?.usedAt) found.usedAt = update.$set.usedAt;
+      return snapshot;
     },
   });
+  RefreshToken.findOne = (query) => {
+    const found = refreshTokens.find((t) => t.tokenHash === query.tokenHash) || null;
+    return {
+      select: () => ({ lean: async () => found }),
+      lean: async () => found,
+    };
+  };
   RefreshToken.deleteOne = async (query) => {
     const idx = refreshTokens.findIndex((t) => t.tokenHash === query.tokenHash);
     if (idx !== -1) refreshTokens.splice(idx, 1);
     return { deletedCount: idx !== -1 ? 1 : 0 };
+  };
+  RefreshToken.deleteMany = async (query) => {
+    let deletedCount = 0;
+    for (let i = refreshTokens.length - 1; i >= 0; i--) {
+      if (refreshTokens[i].familyId === query.familyId) {
+        refreshTokens.splice(i, 1);
+        deletedCount++;
+      }
+    }
+    return { deletedCount };
   };
 
   const authService = loadFreshAuthService();
@@ -134,14 +157,27 @@ test("1, 2, 3, 4, 15. Register, duplicate email rejection, login, invalid passwo
     assert.ok(rotated.accessToken);
     assert.notEqual(rotated.refreshToken, loggedIn.refreshToken);
 
-    // Reusing old rotated refresh token fails
+    // Reusing old rotated refresh token fails AND revokes the entire token family
     await assert.rejects(
       () => authService.refreshSession(loggedIn.refreshToken),
       (err) => err.statusCode === 401 && err.code === "REFRESH_TOKEN_REVOKED"
     );
 
-    // Logout invalidates current refresh token
-    await authService.logout(rotated.refreshToken);
+    await assert.rejects(
+      () => authService.refreshSession(rotated.refreshToken),
+      (err) => err.statusCode === 401 && err.code === "REFRESH_TOKEN_REVOKED"
+    );
+
+    // Fresh login & logout invalidation
+    const freshSession = await authService.login({
+      email: "alice@example.com",
+      password: "Password123!",
+    });
+    await authService.logout(freshSession.refreshToken);
+    await assert.rejects(
+      () => authService.refreshSession(freshSession.refreshToken),
+      (err) => err.statusCode === 401 && err.code === "REFRESH_TOKEN_REVOKED"
+    );
     await assert.rejects(
       () => authService.refreshSession(rotated.refreshToken),
       (err) => err.statusCode === 401
@@ -154,8 +190,10 @@ test("1, 2, 3, 4, 15. Register, duplicate email rejection, login, invalid passwo
     User.create = origUserCreate;
     User.findById = origUserFindById;
     RefreshToken.create = origRtCreate;
-    RefreshToken.findOneAndDelete = origRtFindDelete;
+    RefreshToken.findOneAndUpdate = origRtFindUpdate;
+    RefreshToken.findOne = origRtFindOne;
     RefreshToken.deleteOne = origRtDeleteOne;
+    RefreshToken.deleteMany = origRtDeleteMany;
     delete require.cache[require.resolve("../src/services/auth.service")];
   }
 });
@@ -331,6 +369,8 @@ test("9 & 10. Knowledge document ownership and tenant-safe vector retrieval", as
     ];
   };
 
+  const prevDims = env.embeddingDimensions;
+  env.embeddingDimensions = 2;
   const knowledgeService = loadFreshKnowledgeService();
 
   try {
@@ -352,6 +392,7 @@ test("9 & 10. Knowledge document ownership and tenant-safe vector retrieval", as
     assert.equal(hitsA.length, 1);
     assert.equal(hitsA[0].documentName, "user-a-secret.pdf");
   } finally {
+    env.embeddingDimensions = prevDims;
     dbConfig.isDatabaseConnected = origIsDb;
     KnowledgeDocument.find = origDocFind;
     KnowledgeDocument.findOne = origDocFindOne;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -8,18 +8,28 @@ import {
   fetchKnowledgeDocuments,
   uploadKnowledgeDocument,
 } from "@/services/knowledge.service";
+import { streamChatMessage } from "@/services/chat.service";
+import { formatMessageTimestamp } from "@/utils/storage";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/hooks/useTheme";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
+import SlideOverDrawer from "@/components/admin/SlideOverDrawer";
+import ChatMessage from "@/components/chat/ChatMessage";
+import TypingIndicator from "@/components/chat/TypingIndicator";
+import MessageComposer from "@/components/chat/MessageComposer";
 import {
   AlertIcon,
   RishoMarkIcon,
   PlusIcon,
   RefreshIcon,
+  ThreadIcon,
   TrashIcon,
 } from "@/components/ui/Icons";
+
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const ALLOWED_EXTENSIONS = [".pdf", ".txt", ".md", ".markdown"];
 
 function formatBytes(bytes = 0) {
   if (bytes < 1024) return `${bytes} B`;
@@ -35,6 +45,26 @@ export default function KnowledgePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState(null);
+
+  // Document-scoped chat state
+  const [chatDoc, setChatDoc] = useState(null);
+  const [docConversationId, setDocConversationId] = useState(null);
+  const [docMessages, setDocMessages] = useState([]);
+  const [isDocStreaming, setIsDocStreaming] = useState(false);
+  const [isDocTyping, setIsDocTyping] = useState(false);
+  const [docChatError, setDocChatError] = useState(null);
+  const abortRef = useRef(null);
+  const bottomRef = useRef(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [docMessages, isDocTyping, docChatError]);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (!isAuthLoading && !isAuthenticated) {
@@ -63,22 +93,144 @@ export default function KnowledgePage() {
     });
   }, [isAuthenticated, loadDocuments]);
 
+  const openDocumentChat = useCallback((doc) => {
+    abortRef.current?.abort();
+    setChatDoc(doc);
+    setDocConversationId(null);
+    setDocMessages([]);
+    setDocChatError(null);
+    setIsDocStreaming(false);
+    setIsDocTyping(false);
+  }, []);
+
   const handleFileChange = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+
+    const lowerName = file.name.toLowerCase();
+    if (!ALLOWED_EXTENSIONS.some((ext) => lowerName.endsWith(ext))) {
+      setError("Only PDF, TXT, and Markdown (.md) files are allowed.");
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setError("File size must not exceed 5 MB.");
+      return;
+    }
 
     setIsUploading(true);
     setError(null);
     try {
       const created = await uploadKnowledgeDocument(file);
       setDocuments((prev) => [created, ...prev]);
+      if (created?.status === "ready") {
+        openDocumentChat(created);
+      }
     } catch (err) {
       setError(err?.message || "Failed to upload document.");
     } finally {
       setIsUploading(false);
     }
   };
+
+  const closeDocumentChat = useCallback(() => {
+    abortRef.current?.abort();
+    setChatDoc(null);
+    setIsDocStreaming(false);
+    setIsDocTyping(false);
+  }, []);
+
+  const handleSendDocMessage = useCallback(
+    async (rawText) => {
+      const text = rawText.trim();
+      if (!text || !chatDoc) return;
+
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      setDocChatError(null);
+      setIsDocStreaming(true);
+      setIsDocTyping(true);
+
+      const tempUserId = `doc-user-${Date.now()}`;
+      const tempAssistantId = `doc-assistant-${Date.now()}`;
+
+      setDocMessages((prev) => [
+        ...prev,
+        {
+          id: tempUserId,
+          role: "user",
+          content: text,
+          timestamp: formatMessageTimestamp(),
+        },
+      ]);
+
+      let assistantAdded = false;
+      let nextConvId = docConversationId;
+
+      try {
+        await streamChatMessage({
+          conversationId: docConversationId || undefined,
+          documentId: chatDoc.documentId,
+          message: text,
+          signal: controller.signal,
+          onStart: ({ conversationId }) => {
+            nextConvId = conversationId;
+            setDocConversationId(conversationId);
+          },
+          onDelta: (delta) => {
+            if (!assistantAdded) {
+              assistantAdded = true;
+              setIsDocTyping(false);
+              setDocMessages((prev) => [
+                ...prev,
+                {
+                  id: tempAssistantId,
+                  role: "assistant",
+                  content: delta,
+                  isStreaming: true,
+                  timestamp: formatMessageTimestamp(),
+                },
+              ]);
+            } else {
+              setDocMessages((prev) =>
+                prev.map((m) =>
+                  m.id === tempAssistantId
+                    ? { ...m, content: `${m.content}${delta}` }
+                    : m
+                )
+              );
+            }
+          },
+          onDone: ({ conversationId, assistantMessage }) => {
+            if (conversationId) setDocConversationId(conversationId);
+            setDocMessages((prev) => {
+              const filtered = prev.filter((m) => m.id !== tempAssistantId);
+              return [...filtered, assistantMessage];
+            });
+          },
+        });
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+        if (assistantAdded) {
+          setDocMessages((prev) => prev.filter((m) => m.id !== tempAssistantId));
+        }
+        setDocChatError(err?.message || "Failed to get answer from document.");
+      } finally {
+        if (nextConvId) setDocConversationId(nextConvId);
+        setIsDocStreaming(false);
+        setIsDocTyping(false);
+      }
+    },
+    [chatDoc, docConversationId]
+  );
+
+  const handleStopDocStream = useCallback(() => {
+    abortRef.current?.abort();
+    setIsDocStreaming(false);
+    setIsDocTyping(false);
+  }, []);
 
   const handleDelete = async (id) => {
     setError(null);
@@ -205,6 +357,17 @@ export default function KnowledgePage() {
                       {doc.status}
                     </span>
 
+                    {doc.status === "ready" && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => openDocumentChat(doc)}
+                      >
+                        <ThreadIcon className="h-3.5 w-3.5" />
+                        <span>Chat</span>
+                      </Button>
+                    )}
+
                     <IconButton
                       label={`Delete ${doc.name}`}
                       size="sm"
@@ -219,6 +382,69 @@ export default function KnowledgePage() {
           )}
         </div>
       </main>
+
+      <SlideOverDrawer
+        isOpen={Boolean(chatDoc)}
+        title={chatDoc?.name || "Document Chat"}
+        subtitle={
+          chatDoc
+            ? `Scoped Q&A • ${chatDoc.chunkCount || 0} chunks indexed`
+            : ""
+        }
+        onClose={closeDocumentChat}
+      >
+        {chatDoc && (
+          <div className="flex h-[calc(100dvh-110px)] flex-col">
+            <div className="mb-3 flex items-center justify-between gap-2 rounded-md border border-[#E5E7EB] bg-[#F9FAFB] px-3 py-2 text-[11px] text-[#4B5563] dark:border-[#1E293B] dark:bg-[#13192B] dark:text-[#94A3B8]">
+              <span>Replies are grounded strictly in this document.</span>
+              <button
+                type="button"
+                onClick={() => openDocumentChat(chatDoc)}
+                className="font-medium text-[#2563EB] hover:underline dark:text-[#60A5FA]"
+              >
+                New Thread
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-3 overflow-y-auto pr-1">
+              {docMessages.length === 0 && !isDocTyping ? (
+                <div className="rounded-lg border border-dashed border-[#E5E7EB] p-4 text-center text-xs text-[#6B7280] dark:border-[#1E293B] dark:text-[#94A3B8]">
+                  <p className="font-medium text-[#111827] dark:text-[#F3F4F6]">
+                    Ask anything about {chatDoc.name}
+                  </p>
+                  <p className="mt-1">
+                    For example: &ldquo;Summarize this document&rdquo; or ask for specific details inside it.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {docMessages.map((m) => (
+                    <ChatMessage key={m.id} message={m} />
+                  ))}
+                  {isDocTyping && <TypingIndicator />}
+                </>
+              )}
+
+              {docChatError && (
+                <div className="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#991B1B] dark:border-[#7F1D1D] dark:bg-[#2A1215] dark:text-[#FCA5A5]">
+                  {docChatError}
+                </div>
+              )}
+
+              <div ref={bottomRef} />
+            </div>
+
+            <div className="mt-3 border-t border-[#E5E7EB] pt-3 dark:border-[#1E293B]">
+              <MessageComposer
+                onSend={handleSendDocMessage}
+                onStop={handleStopDocStream}
+                isStreaming={isDocStreaming}
+                disabled={false}
+              />
+            </div>
+          </div>
+        )}
+      </SlideOverDrawer>
     </div>
   );
 }

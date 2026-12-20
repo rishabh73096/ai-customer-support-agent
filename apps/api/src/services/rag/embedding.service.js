@@ -73,6 +73,13 @@ async function generateEmbeddings(texts, { signal, userId } = {}) {
         status: "failed",
       });
     }
+    if (error?.status === 404 || error?.status === 400) {
+      throw new ApiError(
+        502,
+        "Embedding model is not supported or misconfigured on the AI provider.",
+        "EMBEDDING_PROVIDER_ERROR"
+      );
+    }
     throw normalizeOpenAIError(error);
   }
 }

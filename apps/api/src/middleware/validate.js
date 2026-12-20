@@ -15,6 +15,7 @@ const chatMessageSchema = z.object({
     .trim()
     .min(1, "Message cannot be empty.")
     .max(4000, "Message must not exceed 4000 characters."),
+  documentId: z.string().trim().min(1).max(120).optional(),
 });
 
 const registerSchema = z.object({

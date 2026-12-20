@@ -58,7 +58,9 @@ async function ingestDocument({ userId, buffer, originalName, mimeType, sizeByte
   const documentId = `doc_${crypto.randomUUID()}`;
   const safeDisplayName = sanitizeDisplayName(originalName);
   const safeFileName = `${documentId}.${fileType}`;
-  const storedKey = await storageService.saveFile(safeFileName, buffer);
+  const storedKey = await storageService.saveFile(safeFileName, buffer, {
+    contentType: mimeType || "application/octet-stream",
+  });
 
   const doc = await KnowledgeDocument.create({
     userId,
@@ -169,7 +171,10 @@ async function deleteDocument(id, userId) {
   return { deletedId: id, documentId: doc.documentId };
 }
 
-async function retrieveRelevantContext(queryText, { userId, signal } = {}) {
+async function retrieveRelevantContext(
+  queryText,
+  { userId, documentId, signal } = {}
+) {
   if (!isDatabaseConnected() || !userId || !queryText || !queryText.trim()) {
     return { contextBlock: "", sources: [] };
   }
@@ -178,6 +183,7 @@ async function retrieveRelevantContext(queryText, { userId, signal } = {}) {
     const hasReadyDocs = await KnowledgeDocument.exists({
       userId,
       status: "ready",
+      ...(documentId ? { documentId } : {}),
     });
     if (!hasReadyDocs) {
       return { contextBlock: "", sources: [] };
@@ -190,6 +196,7 @@ async function retrieveRelevantContext(queryText, { userId, signal } = {}) {
     const chunks = await searchRelevantChunks({
       queryVector,
       userId,
+      documentId,
       topK: env.ragTopK,
       threshold: env.ragSimilarityThreshold,
     });

@@ -15,7 +15,7 @@ import { useTheme } from "@/hooks/useTheme";
 export default function ChatLayout() {
   const router = useRouter();
   const { user, isAuthenticated, isAuthLoading, logout } = useAuth();
-  const [view, setView] = useState("landing");
+  const [showLandingExplicitly, setShowLandingExplicitly] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const { isDark, toggleTheme } = useTheme();
 
@@ -87,7 +87,7 @@ export default function ChatLayout() {
     }
     clearChatError();
     createNewConversation();
-    setView("chat");
+    setShowLandingExplicitly(false);
     sendMessage(query, { forceNew: true });
   };
 
@@ -96,17 +96,17 @@ export default function ChatLayout() {
       router.push("/login");
       return;
     }
-    setView("chat");
+    setShowLandingExplicitly(false);
   };
 
   const handleLogout = async () => {
     await logout();
     createNewConversation();
-    setView("landing");
+    setShowLandingExplicitly(false);
   };
 
   const activeError = chatError?.message || conversationError || null;
-  const isLanding = view === "landing" || !isAuthenticated;
+  const isLanding = !isAuthenticated || showLandingExplicitly;
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-[#F6F7FB] text-[#111827] dark:bg-[#0B0F19] dark:text-[#F3F4F6]">

@@ -188,26 +188,52 @@ async function* streamWithChatCompletions({
   const messages = [{ role: "system", content: instructions }, ...input];
   const chatTools = tools?.length ? toChatCompletionTools(tools) : undefined;
   const toolRecords = [];
+  let totalUsage = null;
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     if (signal?.aborted) return;
 
-    const stream = await client.chat.completions.create(
-      {
-        model,
-        messages,
-        ...(chatTools ? { tools: chatTools } : {}),
-        max_tokens: env.openaiMaxOutputTokens,
-        stream: true,
-      },
-      signal ? { signal } : undefined
-    );
+    const basePayload = {
+      model,
+      messages,
+      ...(chatTools ? { tools: chatTools } : {}),
+      max_tokens: env.openaiMaxOutputTokens,
+      stream: true,
+    };
+
+    let stream;
+    try {
+      stream = await client.chat.completions.create(
+        {
+          ...basePayload,
+          stream_options: { include_usage: true },
+        },
+        signal ? { signal } : undefined
+      );
+    } catch (err) {
+      const msg = String(err?.message || "").toLowerCase();
+      if (
+        err?.status === 400 &&
+        (msg.includes("stream_options") || msg.includes("include_usage"))
+      ) {
+        stream = await client.chat.completions.create(
+          basePayload,
+          signal ? { signal } : undefined
+        );
+      } else {
+        throw err;
+      }
+    }
 
     let assistantContent = "";
     const toolCallMap = new Map();
 
     for await (const chunk of stream) {
       if (signal?.aborted) return;
+
+      if (chunk?.usage) {
+        totalUsage = mergeUsage(totalUsage, extractUsage(chunk.usage));
+      }
 
       const delta = chunk?.choices?.[0]?.delta;
       if (!delta) continue;
@@ -244,7 +270,7 @@ async function* streamWithChatCompletions({
 
     const collectedToolCalls = Array.from(toolCallMap.values());
     if (collectedToolCalls.length === 0 || !executeTool) {
-      yield { type: "response.completed", toolRecords };
+      yield { type: "response.completed", toolRecords, usage: totalUsage };
       return;
     }
 

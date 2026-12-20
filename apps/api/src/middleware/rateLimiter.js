@@ -42,8 +42,23 @@ const authRateLimiter = rateLimit({
   },
 });
 
+const refreshRateLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      code: "RATE_LIMITED",
+      message: "Too many session refresh requests. Please wait a moment.",
+    },
+  },
+});
+
 module.exports = {
   chatRateLimiter,
   apiRateLimiter,
   authRateLimiter,
+  refreshRateLimiter,
 };

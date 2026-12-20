@@ -2,9 +2,39 @@ import Avatar from "@/components/ui/Avatar";
 import { UserProfileIcon } from "@/components/ui/Icons";
 import MarkdownContent from "./MarkdownContent";
 
+function deduplicateSources(sources = []) {
+  const byDoc = new Map();
+  for (const src of sources) {
+    const key = src.documentId || src.documentName;
+    if (!key) continue;
+    if (!byDoc.has(key)) {
+      byDoc.set(key, {
+        documentId: src.documentId,
+        documentName: src.documentName,
+        pages: new Set(),
+      });
+    }
+    if (src.pageNumber) {
+      byDoc.get(key).pages.add(src.pageNumber);
+    }
+  }
+  return Array.from(byDoc.values()).map((entry) => ({
+    ...entry,
+    pages: Array.from(entry.pages).sort((a, b) => a - b),
+  }));
+}
+
 export default function ChatMessage({ message }) {
   const isUser = message.role === "user";
   const isStreaming = !isUser && Boolean(message.isStreaming);
+  const isOutOfScopeRejection =
+    !isUser &&
+    typeof message.content === "string" &&
+    message.content.includes("Request Outside Support Scope");
+  const uniqueSources =
+    !isUser && !isOutOfScopeRejection && Array.isArray(message.sources)
+      ? deduplicateSources(message.sources)
+      : [];
 
   return (
     <div
@@ -44,15 +74,15 @@ export default function ChatMessage({ message }) {
             </div>
           )}
         </div>
-        {!isUser && Array.isArray(message.sources) && message.sources.length > 0 && (
+        {uniqueSources.length > 0 && (
           <div className="flex flex-wrap gap-1 px-1 pt-0.5">
-            {message.sources.map((src, idx) => (
+            {uniqueSources.map((src, idx) => (
               <span
-                key={`${src.documentId}-${src.chunkIndex}-${idx}`}
+                key={`${src.documentId || src.documentName}-${idx}`}
                 className="rounded border border-[#E5E7EB] bg-white px-1.5 py-0.5 text-[10px] text-[#6B7280] dark:border-[#1E293B] dark:bg-[#13192B] dark:text-[#94A3B8]"
               >
                 {src.documentName}
-                {src.pageNumber ? ` p.${src.pageNumber}` : ""}
+                {src.pages.length > 0 ? ` (p.${src.pages.join(", ")})` : ""}
               </span>
             ))}
           </div>

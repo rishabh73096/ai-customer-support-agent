@@ -6,9 +6,32 @@ import DataTable from "@/components/admin/DataTable";
 import StatusBadge from "@/components/admin/StatusBadge";
 import SlideOverDrawer from "@/components/admin/SlideOverDrawer";
 import { DonutBreakdownChart } from "@/components/admin/AdminCharts";
+import MarkdownContent from "@/components/chat/MarkdownContent";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Button from "@/components/ui/Button";
 import { adminService } from "@/services/admin.service";
+
+function deduplicateSources(sources = []) {
+  const byDoc = new Map();
+  for (const src of sources) {
+    const key = src.documentId || src.documentName;
+    if (!key) continue;
+    if (!byDoc.has(key)) {
+      byDoc.set(key, {
+        documentId: src.documentId,
+        documentName: src.documentName,
+        pages: new Set(),
+      });
+    }
+    if (src.pageNumber) {
+      byDoc.get(key).pages.add(src.pageNumber);
+    }
+  }
+  return Array.from(byDoc.values()).map((entry) => ({
+    ...entry,
+    pages: Array.from(entry.pages).sort((a, b) => a - b),
+  }));
+}
 
 export default function AdminConversationsPage() {
   const [rows, setRows] = useState([]);
@@ -275,7 +298,13 @@ export default function AdminConversationsPage() {
                       </button>
                     </div>
                   </div>
-                  <p className="mt-1.5 whitespace-pre-wrap">{m.content}</p>
+                  <div className="mt-1.5">
+                    {m.role === "assistant" ? (
+                      <MarkdownContent content={m.content} />
+                    ) : (
+                      <p className="whitespace-pre-wrap">{m.content}</p>
+                    )}
+                  </div>
                   {Array.isArray(m.toolCalls) && m.toolCalls.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-1">
                       {m.toolCalls.map((tc, i) => (
@@ -290,13 +319,13 @@ export default function AdminConversationsPage() {
                   )}
                   {Array.isArray(m.sources) && m.sources.length > 0 && (
                     <div className="mt-1.5 flex flex-wrap gap-1">
-                      {m.sources.map((s, i) => (
+                      {deduplicateSources(m.sources).map((s, i) => (
                         <span
-                          key={i}
+                          key={`${s.documentId || s.documentName}-${i}`}
                           className="rounded border border-[#E5E7EB] px-1.5 py-0.5 text-[10px] dark:border-[#334155]"
                         >
                           Source: {s.documentName}
-                          {s.pageNumber ? ` p.${s.pageNumber}` : ""}
+                          {s.pages.length > 0 ? ` (p.${s.pages.join(", ")})` : ""}
                         </span>
                       ))}
                     </div>

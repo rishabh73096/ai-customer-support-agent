@@ -2,6 +2,7 @@ const env = require("../../config/env");
 const { isDatabaseConnected } = require("../../config/db");
 const Conversation = require("../../models/Conversation");
 const Message = require("../../models/Message");
+const KnowledgeDocument = require("../../models/KnowledgeDocument");
 const ApiError = require("../../utils/ApiError");
 const { generateConversationTitle } = require("../../utils/conversationTitle");
 const promptService = require("./prompt.service");
@@ -25,6 +26,7 @@ async function prepareConversationAndContext({
   userId,
   conversationId,
   message,
+  documentId,
   signal,
 }) {
   assertDatabaseReady();
@@ -63,6 +65,7 @@ async function prepareConversationAndContext({
       : Promise.resolve([]),
     knowledgeService.retrieveRelevantContext(message, {
       userId,
+      documentId,
       signal,
     }),
   ]);
@@ -91,6 +94,37 @@ async function prepareConversationAndContext({
       ? chronologicalHistory.slice(0, -1)
       : chronologicalHistory;
 
+  // Exclude any historical messages whose cited knowledge document(s) were deleted
+  const citedDocIds = Array.from(
+    new Set(
+      filteredHistory
+        .flatMap((item) => item.sources || [])
+        .map((src) => src.documentId)
+        .filter(Boolean)
+    )
+  );
+
+  let activeDocSet = new Set();
+  if (citedDocIds.length > 0) {
+    const activeDocs = await KnowledgeDocument.find({
+      userId,
+      documentId: { $in: citedDocIds },
+      status: "ready",
+    })
+      .select("documentId")
+      .lean();
+    activeDocSet = new Set(activeDocs.map((d) => d.documentId));
+  }
+
+  const sanitizedHistory = filteredHistory.filter((item) => {
+    if (!Array.isArray(item.sources) || item.sources.length === 0) {
+      return true;
+    }
+    return item.sources.every(
+      (src) => !src.documentId || activeDocSet.has(src.documentId)
+    );
+  });
+
   if (
     filteredHistory.length === 0 &&
     (!conversation.title || conversation.title === "New conversation")
@@ -111,15 +145,21 @@ async function prepareConversationAndContext({
     conversation.save(),
   ]);
 
+  const scopedMissingNote =
+    documentId && !contextBlock
+      ? "[Document Scope: The user is asking strictly about the selected uploaded document, and no matching excerpts were found in that document. Inform the user clearly that the uploaded document does not appear to contain that information.]\n\n"
+      : "";
+
   const input = [
-    ...filteredHistory.map((item) => ({
+    ...sanitizedHistory.map((item) => ({
       role: item.role,
       content: item.content,
     })),
-    ...(contextBlock ? [{ role: "user", content: contextBlock }] : []),
     {
       role: "user",
-      content: userMessage.content,
+      content: contextBlock
+        ? `${contextBlock}\n\nCustomer Question:\n${userMessage.content}`
+        : `${scopedMissingNote}${userMessage.content}`,
     },
   ];
 
@@ -132,9 +172,14 @@ async function prepareConversationAndContext({
   };
 }
 
-async function sendMessage({ userId, conversationId, message }) {
+async function sendMessage({ userId, conversationId, message, documentId }) {
   const { conversation, userMessage, instructions, input, sources } =
-    await prepareConversationAndContext({ userId, conversationId, message });
+    await prepareConversationAndContext({
+      userId,
+      conversationId,
+      message,
+      documentId,
+    });
 
   try {
     const { text: replyText, toolRecords, usage } =
@@ -146,6 +191,9 @@ async function sendMessage({ userId, conversationId, message }) {
         context: { userId, conversationId: conversation._id },
       });
 
+    const isOutOfScopeRejection = replyText.includes("Request Outside Support Scope");
+    const effectiveSources = !isOutOfScopeRejection && sources?.length ? sources : [];
+
     const assistantMessage = await Message.create({
       userId,
       conversationId: conversation._id,
@@ -153,7 +201,7 @@ async function sendMessage({ userId, conversationId, message }) {
       content: replyText,
       status: "completed",
       ...(toolRecords?.length ? { toolCalls: toolRecords } : {}),
-      ...(sources?.length ? { sources } : {}),
+      ...(effectiveSources.length ? { sources: effectiveSources } : {}),
     });
 
     conversation.lastMessageAt = assistantMessage.createdAt || new Date();
@@ -203,6 +251,7 @@ async function streamMessage({
   userId,
   conversationId,
   message,
+  documentId,
   signal,
   onStart,
   onDelta,
@@ -213,6 +262,7 @@ async function streamMessage({
       userId,
       conversationId,
       message,
+      documentId,
       signal,
     });
 
@@ -276,6 +326,12 @@ async function streamMessage({
 
     // Only persist after stream completes cleanly
     if (isCompleted || finalContent.length > 0) {
+      const isOutOfScopeRejection = finalContent.includes(
+        "Request Outside Support Scope"
+      );
+      const effectiveSources =
+        !isOutOfScopeRejection && sources?.length ? sources : [];
+
       const assistantMessage = await Message.create({
         userId,
         conversationId: conversation._id,
@@ -283,7 +339,7 @@ async function streamMessage({
         content: finalContent,
         status: "completed",
         ...(finalToolRecords.length ? { toolCalls: finalToolRecords } : {}),
-        ...(sources?.length ? { sources } : {}),
+        ...(effectiveSources.length ? { sources: effectiveSources } : {}),
       });
 
       conversation.lastMessageAt = assistantMessage.createdAt || new Date();

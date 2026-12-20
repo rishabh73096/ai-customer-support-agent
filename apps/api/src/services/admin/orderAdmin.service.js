@@ -1,6 +1,5 @@
 const path = require("path");
-const { Readable } = require("stream");
-const ExcelJS = require("exceljs");
+const readXlsxFile = require("read-excel-file/node");
 const { isDatabaseConnected } = require("../../config/db");
 const Order = require("../../models/Order");
 const ActivityLog = require("../../models/ActivityLog");
@@ -117,6 +116,57 @@ async function listOrders(query = {}) {
   };
 }
 
+function parseCsvRows(text) {
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let inQuotes = false;
+  const input = String(text || "").replace(/^\uFEFF/, "");
+
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    const next = input[i + 1];
+
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cell += ch;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (ch === "\r" && next === "\n") {
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = "";
+      i++;
+    } else if (ch === "\n" || ch === "\r") {
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = "";
+    } else {
+      cell += ch;
+    }
+  }
+
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell);
+    rows.push(row);
+  }
+  return rows;
+}
+
 async function importOrdersFromSpreadsheet({ actorId, buffer, originalName }) {
   assertDatabaseReady();
   await ensureSampleOrdersSeeded();
@@ -126,13 +176,13 @@ async function importOrdersFromSpreadsheet({ actorId, buffer, originalName }) {
   }
 
   const ext = path.extname(originalName || "").toLowerCase();
-  const workbook = new ExcelJS.Workbook();
+  let rows;
 
   try {
     if (ext === ".csv") {
-      await workbook.csv.read(Readable.from(buffer));
+      rows = parseCsvRows(buffer.toString("utf8"));
     } else {
-      await workbook.xlsx.load(buffer);
+      rows = await readXlsxFile(buffer);
     }
   } catch {
     throw new ApiError(
@@ -142,8 +192,7 @@ async function importOrdersFromSpreadsheet({ actorId, buffer, originalName }) {
     );
   }
 
-  const worksheet = workbook.worksheets[0];
-  if (!worksheet || worksheet.rowCount < 2) {
+  if (!Array.isArray(rows) || rows.length < 2) {
     throw new ApiError(
       400,
       "Spreadsheet must contain a header row and at least one order row.",
@@ -151,11 +200,11 @@ async function importOrdersFromSpreadsheet({ actorId, buffer, originalName }) {
     );
   }
 
-  const headerRow = worksheet.getRow(1);
+  const headerRow = rows[0] || [];
   const colMap = {};
-  headerRow.eachCell((cell, colNumber) => {
-    const key = normalizeHeaderKey(cellToString(cell.value));
-    if (key) colMap[colNumber] = key;
+  headerRow.forEach((val, colIndex) => {
+    const key = normalizeHeaderKey(cellToString(val));
+    if (key) colMap[colIndex] = key;
   });
 
   const findCol = (...aliases) => {
@@ -166,7 +215,7 @@ async function importOrdersFromSpreadsheet({ actorId, buffer, originalName }) {
   };
 
   const orderIdCol = findCol("orderid", "order", "id", "ordernumber", "orderno");
-  if (!orderIdCol) {
+  if (orderIdCol === null) {
     throw new ApiError(
       400,
       "Spreadsheet must include an 'orderId' column.",
@@ -192,12 +241,12 @@ async function importOrdersFromSpreadsheet({ actorId, buffer, originalName }) {
   let totalRows = 0;
   let invalidRowsCount = 0;
 
-  for (let r = 2; r <= worksheet.rowCount; r++) {
-    const row = worksheet.getRow(r);
-    if (!row || row.cellCount === 0) continue;
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!Array.isArray(row) || row.length === 0) continue;
 
-    const rawId = cellToString(row.getCell(orderIdCol).value);
-    const statusVal = statusCol ? cellToString(row.getCell(statusCol).value) : "";
+    const rawId = cellToString(row[orderIdCol]);
+    const statusVal = statusCol !== null ? cellToString(row[statusCol]) : "";
 
     if (!rawId && !statusVal) continue;
     totalRows += 1;
@@ -215,21 +264,17 @@ async function importOrdersFromSpreadsheet({ actorId, buffer, originalName }) {
     seenInFile.add(normalizedId);
 
     const status = statusVal || "Processing";
-    const trackingNumber = trackingCol
-      ? cellToString(row.getCell(trackingCol).value) || null
-      : null;
-    const estimatedDelivery = deliveryCol
-      ? cellToString(row.getCell(deliveryCol).value) || null
-      : null;
+    const trackingNumber =
+      trackingCol !== null ? cellToString(row[trackingCol]) || null : null;
+    const estimatedDelivery =
+      deliveryCol !== null ? cellToString(row[deliveryCol]) || null : null;
     const message =
-      (messageCol ? cellToString(row.getCell(messageCol).value) : "") ||
+      (messageCol !== null ? cellToString(row[messageCol]) : "") ||
       `Order ${normalizedId} status is ${status}.`;
-    const customerName = nameCol
-      ? cellToString(row.getCell(nameCol).value) || null
-      : null;
-    const customerEmail = emailCol
-      ? cellToString(row.getCell(emailCol).value) || null
-      : null;
+    const customerName =
+      nameCol !== null ? cellToString(row[nameCol]) || null : null;
+    const customerEmail =
+      emailCol !== null ? cellToString(row[emailCol]) || null : null;
 
     parsedRows.push({
       orderId: normalizedId,

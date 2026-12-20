@@ -1,7 +1,9 @@
+const mongoose = require("mongoose");
 const env = require("../../config/env");
 const AiUsageLog = require("../../models/AiUsageLog");
 const AdminSettings = require("../../models/AdminSettings");
 const ApiError = require("../../utils/ApiError");
+const logger = require("../../utils/logger");
 
 async function assertUserWithinBudget(userId) {
   if (!userId) return;
@@ -12,21 +14,37 @@ async function assertUserWithinBudget(userId) {
   const startOfDay = new Date();
   startOfDay.setUTCHours(0, 0, 0, 0);
 
-  const agg = await AiUsageLog.aggregate([
-    {
-      $match: {
-        userId: typeof userId === "string" ? new (require("mongoose").Types.ObjectId)(userId) : userId,
-        createdAt: { $gte: startOfDay },
+  let agg;
+  try {
+    agg = await AiUsageLog.aggregate([
+      {
+        $match: {
+          userId:
+            typeof userId === "string" && mongoose.Types.ObjectId.isValid(userId)
+              ? new mongoose.Types.ObjectId(userId)
+              : userId,
+          createdAt: { $gte: startOfDay },
+        },
       },
-    },
-    {
-      $group: {
-        _id: null,
-        requests: { $sum: 1 },
-        tokens: { $sum: { $ifNull: ["$totalTokens", 0] } },
+      {
+        $group: {
+          _id: null,
+          requests: { $sum: 1 },
+          tokens: { $sum: { $ifNull: ["$totalTokens", 0] } },
+        },
       },
-    },
-  ]).catch(() => []);
+    ]);
+  } catch (err) {
+    logger.error("AI usage budget verification failed", {
+      userId: String(userId),
+      error: err?.message || "Aggregation error",
+    });
+    throw new ApiError(
+      503,
+      "Unable to verify AI usage budget. Please try again.",
+      "BUDGET_CHECK_UNAVAILABLE"
+    );
+  }
 
   const used = agg[0] || { requests: 0, tokens: 0 };
 

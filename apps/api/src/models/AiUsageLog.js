@@ -78,6 +78,7 @@ const aiUsageLogSchema = new mongoose.Schema(
 
 aiUsageLogSchema.index({ createdAt: -1 });
 aiUsageLogSchema.index({ status: 1, createdAt: -1 });
+aiUsageLogSchema.index({ userId: 1, createdAt: -1 });
 
 module.exports =
   mongoose.models.AiUsageLog || mongoose.model("AiUsageLog", aiUsageLogSchema);

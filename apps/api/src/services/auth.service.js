@@ -6,9 +6,9 @@ const { isDatabaseConnected } = require("../config/db");
 const User = require("../models/User");
 const RefreshToken = require("../models/RefreshToken");
 const ApiError = require("../utils/ApiError");
+const logger = require("../utils/logger");
 
 const BCRYPT_ROUNDS = 10;
-const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 function assertAuthReady() {
   if (!isDatabaseConnected()) {
@@ -59,11 +59,12 @@ function signAccessToken(user) {
   );
 }
 
-function signRefreshToken(user) {
+function signRefreshToken(user, familyId) {
   return jwt.sign(
     {
       sub: user._id.toString(),
       jti: crypto.randomUUID(),
+      familyId,
       type: "refresh",
     },
     env.jwtRefreshSecret,
@@ -71,14 +72,17 @@ function signRefreshToken(user) {
   );
 }
 
-async function issueSession(user) {
+async function issueSession(user, { familyId } = {}) {
+  const activeFamilyId = familyId || crypto.randomUUID();
   const accessToken = signAccessToken(user);
-  const refreshToken = signRefreshToken(user);
+  const refreshToken = signRefreshToken(user, activeFamilyId);
 
   await RefreshToken.create({
     userId: user._id,
     tokenHash: hashToken(refreshToken),
-    expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
+    familyId: activeFamilyId,
+    usedAt: null,
+    expiresAt: new Date(Date.now() + env.jwtRefreshTtlMs),
   });
 
   return {
@@ -172,8 +176,25 @@ async function refreshSession(rawRefreshToken) {
   }
 
   const tokenHash = hashToken(rawRefreshToken);
-  const stored = await RefreshToken.findOneAndDelete({ tokenHash }).lean();
+  const stored = await RefreshToken.findOneAndUpdate(
+    { tokenHash, usedAt: null },
+    { $set: { usedAt: new Date() } }
+  ).lean();
+
   if (!stored) {
+    // Detect refresh-token reuse and revoke the entire session family
+    const existing = await RefreshToken.findOne({ tokenHash })
+      .select("familyId usedAt")
+      .lean();
+    const familyToRevoke = existing?.familyId || payload.familyId;
+    if (existing?.usedAt && familyToRevoke) {
+      await RefreshToken.deleteMany({ familyId: familyToRevoke }).catch(() => {});
+      logger.warn("Refresh token reuse detected; revoked session family", {
+        userId: payload.sub,
+        familyId: familyToRevoke,
+      });
+    }
+
     throw new ApiError(
       401,
       "Refresh token has been revoked or already used.",
@@ -193,14 +214,22 @@ async function refreshSession(rawRefreshToken) {
     );
   }
 
-  return issueSession(user);
+  return issueSession(user, { familyId: stored.familyId || payload.familyId });
 }
 
 async function logout(rawRefreshToken) {
   if (!rawRefreshToken || !isDatabaseConnected()) return;
-  await RefreshToken.deleteOne({ tokenHash: hashToken(rawRefreshToken) }).catch(
-    () => {}
-  );
+  const tokenHash = hashToken(rawRefreshToken);
+  try {
+    const payload = jwt.verify(rawRefreshToken, env.jwtRefreshSecret);
+    if (payload?.familyId) {
+      await RefreshToken.deleteMany({ familyId: payload.familyId }).catch(() => {});
+      return;
+    }
+  } catch {
+    // Fall back to deleting by tokenHash if expired/unverifiable
+  }
+  await RefreshToken.deleteOne({ tokenHash }).catch(() => {});
 }
 
 async function getCurrentUser(userId) {
