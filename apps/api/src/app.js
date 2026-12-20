@@ -40,6 +40,14 @@ app.use(express.json({ limit: "64kb" }));
 app.use(sanitizeRequest);
 app.use(requestLogger);
 
+app.get("/", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Risho AI Support API is running",
+    health: "/api/health",
+  });
+});
+
 // Liveness endpoint
 app.get("/api/health", (req, res) => {
   res.status(200).json({
