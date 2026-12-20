@@ -3,23 +3,25 @@ const authService = require("../services/auth.service");
 
 const REFRESH_COOKIE_NAME = "risho_refresh_token";
 
+function getRefreshCookieOptions() {
+  const isProd = env.nodeEnv === "production";
+  return {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? "none" : "lax",
+    path: "/api/auth",
+  };
+}
+
 function setRefreshCookie(res, token) {
   res.cookie(REFRESH_COOKIE_NAME, token, {
-    httpOnly: true,
-    secure: env.nodeEnv === "production",
-    sameSite: "lax",
-    path: "/api/auth",
+    ...getRefreshCookieOptions(),
     maxAge: env.jwtRefreshTtlMs,
   });
 }
 
 function clearRefreshCookie(res) {
-  res.clearCookie(REFRESH_COOKIE_NAME, {
-    httpOnly: true,
-    secure: env.nodeEnv === "production",
-    sameSite: "lax",
-    path: "/api/auth",
-  });
+  res.clearCookie(REFRESH_COOKIE_NAME, getRefreshCookieOptions());
 }
 
 async function register(req, res, next) {

@@ -30,18 +30,22 @@ function parseCorsOrigins(rawClientUrl, rawCorsOrigins) {
     .filter(Boolean)
     .join(",")
     .split(",")
-    .map((s) => s.trim())
+    .map((s) => s.trim().replace(/\/+$/, ""))
     .filter(Boolean);
-  return combined.length > 0 ? Array.from(new Set(combined)) : ["http://localhost:3000"];
+  return combined.length > 0
+    ? Array.from(new Set(combined))
+    : ["http://localhost:3000", "https://ai-support-rose.vercel.app"];
 }
 
 const env = {
   nodeEnv: process.env.NODE_ENV || "development",
   port: parsePositiveInt(process.env.PORT, 8000),
   clientUrl: process.env.CLIENT_URL || "http://localhost:3000",
-  corsOrigins: parseCorsOrigins(
-    process.env.CLIENT_URL,
-    process.env.CORS_ORIGINS
+  corsOrigins: Array.from(
+    new Set([
+      ...parseCorsOrigins(process.env.CLIENT_URL, process.env.CORS_ORIGINS),
+      "https://ai-support-rose.vercel.app",
+    ])
   ),
   mongodbUri: process.env.MONGODB_URI || "",
   openaiApiKey: process.env.OPENAI_API_KEY || "",
