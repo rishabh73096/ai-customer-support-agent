@@ -5,7 +5,7 @@ import { buildPageMetadata } from "@/config/seo";
 export const metadata = buildPageMetadata({
   title: "Terms of Service",
   description:
-    "Review the Terms of Service governing access to Risho AI customer support conversations, order lookups, and knowledge base tools.",
+    "Review the Terms of Service governing access to Risho AI customer support conversations, ticket creation, and knowledge base tools.",
   path: "/terms",
 });
 
@@ -28,11 +28,10 @@ export default function TermsPage() {
               1. Use of Service
             </h2>
             <p className="mt-1">
-              Risho provides AI-assisted customer support conversations, order
-              and policy lookups, support ticket tracking, and knowledge base
-              retrieval. You agree to use the service lawfully and not attempt
-              to bypass authentication, rate limits, or tenant isolation
-              controls.
+              Risho provides AI-assisted customer support conversations, policy
+              lookups, support ticket tracking, and knowledge base retrieval. You
+              agree to use the service lawfully and not attempt to bypass
+              authentication, rate limits, or tenant isolation controls.
             </p>
           </section>
 

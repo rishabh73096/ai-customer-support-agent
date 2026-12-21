@@ -23,7 +23,6 @@ const activityLogSchema = new mongoose.Schema(
         "settings",
         "conversation",
         "message",
-        "order",
       ],
       required: true,
       index: true,

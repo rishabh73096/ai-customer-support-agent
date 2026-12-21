@@ -42,12 +42,6 @@ const NAV_GROUPS = [
         icon: AlertIcon,
         roles: ["admin", "support_agent"],
       },
-      {
-        href: "/admin/orders",
-        label: "Orders",
-        icon: RefreshIcon,
-        roles: ["admin", "support_agent"],
-      },
     ],
   },
   {

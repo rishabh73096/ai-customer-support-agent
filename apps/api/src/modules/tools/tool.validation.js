@@ -1,21 +1,6 @@
 const { z } = require("zod");
 
-const getOrderStatusSchema = z.object({
-  orderId: z
-    .string({ required_error: "orderId is required." })
-    .trim()
-    .min(2, "orderId is too short.")
-    .max(64, "orderId is too long."),
-});
-
-const getRefundPolicySchema = z.object({
-  orderId: z
-    .string()
-    .trim()
-    .min(2, "orderId is too short.")
-    .max(64, "orderId is too long.")
-    .optional(),
-});
+const getRefundPolicySchema = z.object({});
 
 const createSupportTicketSchema = z.object({
   subject: z
@@ -55,7 +40,6 @@ function parseToolArguments(rawArguments) {
 }
 
 module.exports = {
-  getOrderStatusSchema,
   getRefundPolicySchema,
   createSupportTicketSchema,
   parseToolArguments,

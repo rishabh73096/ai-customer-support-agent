@@ -12,7 +12,7 @@ const CAPABILITIES = [
   },
   {
     title: "Automated Support Tools",
-    detail: "Look up order statuses, check refund policies, and log tickets.",
+    detail: "Answer questions from uploaded docs, check refund policies, and log tickets.",
   },
   {
     title: "Private Knowledge Base",

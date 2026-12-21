@@ -7,7 +7,7 @@ import { buildPageMetadata, getAbsoluteUrl } from "@/config/seo";
 export const metadata = buildPageMetadata({
   title: "About Risho — AI Customer Support Platform",
   description:
-    "Learn what Risho is, how it automates customer support with streaming AI, grounded knowledge base retrieval, order status tools, and support ticket management.",
+    "Learn what Risho is, how it automates customer support with streaming AI, grounded knowledge base retrieval, policy lookup tools, and support ticket management.",
   path: "/about",
 });
 
@@ -23,9 +23,9 @@ const CAPABILITIES = [
       "Extracts and chunks uploaded PDF, TXT, and Markdown documents into vector embeddings for grounded, source-cited answers.",
   },
   {
-    title: "Order Status & Policy Tools",
+    title: "Policy & Support Tools",
     detail:
-      "Executes schema-validated backend tools to look up order shipping statuses, tracking numbers, and return/refund policy details.",
+      "Executes schema-validated backend tools to retrieve return/refund policy details and create structured support tickets.",
   },
   {
     title: "Support Ticket Creation",
@@ -35,7 +35,7 @@ const CAPABILITIES = [
   {
     title: "Operations & Admin Console",
     detail:
-      "Role-based workspace for admins and support agents to manage users, conversations, tickets, orders, knowledge documents, and AI usage.",
+      "Role-based workspace for admins and support agents to manage users, conversations, tickets, knowledge documents, and AI usage.",
   },
 ];
 
@@ -43,12 +43,12 @@ const FAQS = [
   {
     question: "What is Risho?",
     answer:
-      "Risho is an AI Customer Support Platform designed to help teams automate customer inquiries, look up order statuses, answer questions from uploaded documents, and create support tickets in one workspace.",
+      "Risho is an AI Customer Support Platform designed to help teams automate customer inquiries, answer questions from uploaded documents, explain refund policies, and create support tickets in one workspace.",
   },
   {
     question: "How is Risho different from a basic scripted chatbot?",
     answer:
-      "Unlike static rule-based chatbots, Risho combines streaming language model responses with backend-validated function calling (for order lookups, refund policies, and ticket creation) and retrieval-augmented generation (RAG) grounded in your uploaded documents.",
+      "Unlike static rule-based chatbots, Risho combines streaming language model responses with backend-validated function calling (for refund policies and ticket creation) and retrieval-augmented generation (RAG) grounded in your uploaded documents.",
   },
   {
     question: "What file formats does the Risho Knowledge Base support?",
@@ -130,7 +130,7 @@ export default function AboutPage() {
         <p className="mt-3 text-sm leading-relaxed text-[#374151] dark:text-[#CBD5E1]">
           Risho is an AI-powered customer support platform built to automate
           routine support conversations, answer questions directly from company
-          documents, check order shipping statuses, and escalate unresolved
+          documents, explain refund policies, and escalate unresolved
           issues into tracked support tickets.
         </p>
 

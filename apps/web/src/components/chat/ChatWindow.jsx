@@ -25,13 +25,13 @@ function getErrorTitle(errorCode) {
 
 export default function ChatWindow({
   messages,
+  userName = "",
   isTyping = false,
   isLoadingMessages = false,
   error = null,
   errorCode = null,
   onRetry,
   onDismissError,
-  onSelectPrompt,
 }) {
   const bottomRef = useRef(null);
 
@@ -55,7 +55,7 @@ export default function ChatWindow({
     <div className="flex flex-1 flex-col overflow-y-auto bg-[#F6F7FB] px-4 py-4 transition-colors dark:bg-[#0B0F19] sm:px-6">
       <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-3.5">
         {!hasMessages && !isTyping ? (
-          <ChatEmptyState onSelectPrompt={onSelectPrompt} />
+          <ChatEmptyState userName={userName} />
         ) : (
           <>
             {messages.map((message) => (

@@ -201,6 +201,7 @@ export default function ChatLayout() {
 
           <ChatWindow
             messages={displayedMessages}
+            userName={user?.name || ""}
             isTyping={isTyping}
             isLoadingMessages={isLoadingMessages}
             error={activeError}
@@ -210,7 +211,6 @@ export default function ChatLayout() {
               setDocUploadError(null);
               clearChatError();
             }}
-            onSelectPrompt={handleSendMessage}
           />
 
           <MessageComposer

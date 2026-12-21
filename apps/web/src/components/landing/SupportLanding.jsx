@@ -11,9 +11,9 @@ import ThemeToggle from "@/components/ui/ThemeToggle";
 import PublicFooter from "@/components/layout/PublicFooter";
 
 const QUICK_TOPICS = [
-  "Check the status of an order",
+  "How does Knowledge Base Q&A work?",
   "Learn about returns and refunds",
-  "Get help with billing or invoices",
+  "Create a support ticket for my issue",
 ];
 
 export default function SupportLanding({
@@ -102,8 +102,8 @@ export default function SupportLanding({
           </h1>
 
           <p className="mt-3 max-w-md text-xs leading-relaxed text-[#DBEAFE]/90 sm:text-sm">
-            Search your question about orders, returns, billing, or account
-            settings to start a live conversation.
+            Search your question about uploaded documents, returns, billing, or
+            account settings to start a live conversation.
           </p>
 
           <form
@@ -144,12 +144,6 @@ export default function SupportLanding({
                 {topic}
               </button>
             ))}
-            <Link
-              href={isAuthenticated ? "/knowledge" : "/login"}
-              className="rounded-full border border-[#60A5FA]/50 bg-[#2563EB]/70 px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:bg-[#2563EB]"
-            >
-              Upload PDF / Doc &amp; Chat
-            </Link>
           </div>
         </main>
 

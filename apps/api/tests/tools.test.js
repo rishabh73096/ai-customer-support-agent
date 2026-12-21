@@ -57,37 +57,25 @@ test("1. Normal message without tool calls (Responses API)", async () => {
   }
 });
 
-test("2. getOrderStatus tool executes for valid and not-found order IDs", async () => {
-  const found = await executeToolCall({
+test("2. Unknown order tool is rejected cleanly after order tool removal", async () => {
+  const res = await executeToolCall({
     name: "getOrderStatus",
     rawArguments: JSON.stringify({ orderId: "#ord-4821" }),
     callId: "call_ord_1",
   });
-  assert.equal(found.ok, true);
-  const foundData = JSON.parse(found.output);
-  assert.equal(foundData.orderId, "ORD-4821");
-  assert.equal(foundData.status, "In Transit");
-  assert.equal(foundData.trackingNumber, "TRK-9928410-EXP");
-
-  const missing = await executeToolCall({
-    name: "getOrderStatus",
-    rawArguments: JSON.stringify({ orderId: "ORD-0000" }),
-    callId: "call_ord_2",
-  });
-  assert.equal(missing.ok, true);
-  const missingData = JSON.parse(missing.output);
-  assert.equal(missingData.status, "Not Found");
+  assert.equal(res.ok, false);
+  const data = JSON.parse(res.output);
+  assert.equal(data.code, "UNKNOWN_TOOL");
 });
 
 test("3. getRefundPolicy tool returns policy without inventing approval", async () => {
   const res = await executeToolCall({
     name: "getRefundPolicy",
-    rawArguments: JSON.stringify({ orderId: "ORD-4821" }),
+    rawArguments: JSON.stringify({}),
     callId: "call_ref_1",
   });
   assert.equal(res.ok, true);
   const data = JSON.parse(res.output);
-  assert.equal(data.orderId, "ORD-4821");
   assert.ok(data.refundWindow.includes("30 days"));
   assert.ok(data.policyDetails.includes("not approved automatically"));
 });
@@ -152,7 +140,7 @@ test("4. createSupportTicket validates, persists, and is idempotent on callId", 
 
 test("5. Invalid tool arguments are rejected safely", async () => {
   const malformed = await executeToolCall({
-    name: "getOrderStatus",
+    name: "getRefundPolicy",
     rawArguments: "{bad json",
     callId: "call_bad_1",
   });
@@ -246,8 +234,8 @@ test("9 & 10. Sequential tool calls + streaming response after tool call (Respon
               item: {
                 type: "function_call",
                 call_id: "call_seq_1",
-                name: "getOrderStatus",
-                arguments: JSON.stringify({ orderId: "ORD-4821" }),
+                name: "getRefundPolicy",
+                arguments: JSON.stringify({}),
               },
             };
             yield { type: "response.completed", response: { output: [] } };
@@ -263,7 +251,7 @@ test("9 & 10. Sequential tool calls + streaming response after tool call (Respon
                 type: "function_call",
                 call_id: "call_seq_2",
                 name: "getRefundPolicy",
-                arguments: JSON.stringify({ orderId: "ORD-4821" }),
+                arguments: JSON.stringify({ orderId: "REF-1" }),
               },
             };
             yield { type: "response.completed", response: { output: [] } };
@@ -272,8 +260,8 @@ test("9 & 10. Sequential tool calls + streaming response after tool call (Respon
         }
 
         async function* streamRound3() {
-          yield { type: "response.output_text.delta", delta: "Order ORD-4821 " };
-          yield { type: "response.output_text.delta", delta: "is In Transit." };
+          yield { type: "response.output_text.delta", delta: "Refund window " };
+          yield { type: "response.output_text.delta", delta: "is 30 days." };
           yield { type: "response.completed", response: { output: [] } };
         }
         return streamRound3();
@@ -302,9 +290,9 @@ test("9 & 10. Sequential tool calls + streaming response after tool call (Respon
     }
 
     assert.equal(round, 3);
-    assert.equal(text, "Order ORD-4821 is In Transit.");
+    assert.equal(text, "Refund window is 30 days.");
     assert.equal(completedEvent.toolRecords.length, 2);
-    assert.equal(completedEvent.toolRecords[0].name, "getOrderStatus");
+    assert.equal(completedEvent.toolRecords[0].name, "getRefundPolicy");
     assert.equal(completedEvent.toolRecords[1].name, "getRefundPolicy");
     assert.ok(
       seenInputs[1].some(
@@ -384,8 +372,8 @@ test("12. Infinite tool loop is prevented by MAX_TOOL_ROUNDS", async () => {
           {
             type: "function_call",
             call_id: `call_loop_${Math.random()}`,
-            name: "getOrderStatus",
-            arguments: JSON.stringify({ orderId: "ORD-4821" }),
+            name: "getRefundPolicy",
+            arguments: JSON.stringify({}),
           },
         ],
       }),

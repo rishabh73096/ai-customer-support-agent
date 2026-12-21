@@ -12,7 +12,6 @@ export async function GET() {
 - Primary Capabilities:
   - Real-time streaming AI customer support conversations
   - Knowledge Base search (RAG) over uploaded PDF, TXT, and Markdown documents
-  - Order shipping status and tracking lookups
   - Return and refund policy inquiries
   - Automated support ticket creation and escalation
 

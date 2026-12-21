@@ -5,7 +5,6 @@ const adminController = require("../controllers/admin.controller");
 const { authenticate, requireRoles } = require("../middleware/auth.middleware");
 const { apiRateLimiter } = require("../middleware/rateLimiter");
 const { validateBody, validateObjectId } = require("../middleware/validate");
-const { handleSpreadsheetUpload } = require("../middleware/upload");
 
 const router = express.Router();
 
@@ -184,25 +183,6 @@ router.patch(
   requireRoles("admin"),
   validateBody(updateSettingsSchema),
   adminController.updateSettings
-);
-
-// Orders (view for admin + support_agent; import/delete for admin only)
-router.get(
-  "/orders",
-  requireRoles("admin", "support_agent"),
-  adminController.listOrders
-);
-router.post(
-  "/orders/import",
-  requireRoles("admin"),
-  handleSpreadsheetUpload,
-  adminController.importOrders
-);
-router.delete(
-  "/orders/:id",
-  requireRoles("admin"),
-  validateObjectId("id"),
-  adminController.deleteOrder
 );
 
 module.exports = router;

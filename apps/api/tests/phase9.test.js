@@ -6,8 +6,6 @@ const dbConfig = require("../src/config/db");
 const openaiConfig = require("../src/config/openai");
 const AiUsageLog = require("../src/models/AiUsageLog");
 const KnowledgeChunk = require("../src/models/KnowledgeChunk");
-const Order = require("../src/models/Order");
-const ActivityLog = require("../src/models/ActivityLog");
 const { validateTrustedOrigin } = require("../src/middleware/validateOrigin");
 const storageService = require("../src/services/storage/storage.service");
 
@@ -253,60 +251,6 @@ test("Phase 7: Storage adapter validates S3 config and sanitizes object keys", a
     env.s3Bucket = prevBucket;
     env.s3Prefix = prevPrefix;
     storageService.resetStorageClient();
-  }
-});
-
-test("Phase 9: Order CSV import deduplicates both in-file and existing DB orderIds", async () => {
-  const origIsDb = dbConfig.isDatabaseConnected;
-  const origCount = Order.estimatedDocumentCount;
-  const origFind = Order.find;
-  const origInsertMany = Order.insertMany;
-  const origLogCreate = ActivityLog.create;
-
-  dbConfig.isDatabaseConnected = () => true;
-  Order.estimatedDocumentCount = async () => 20;
-  Order.find = () => ({
-    select: () => ({
-      lean: async () => [{ orderId: "ORD-4821" }],
-    }),
-  });
-  let insertedDocs = [];
-  Order.insertMany = async (docs) => {
-    insertedDocs = docs;
-    return docs;
-  };
-  ActivityLog.create = async (doc) => doc;
-
-  const orderAdminService = require("../src/services/admin/orderAdmin.service");
-
-  try {
-    const csv = [
-      "orderId,status,trackingNumber,estimatedDelivery,message",
-      "ORD-4821,Delivered,TRK-1,2026-12-20,Duplicate of DB",
-      "ORD-3001,In Transit,TRK-3001,2026-12-24,New order 1",
-      "ord-3001,In Transit,TRK-3001,2026-12-24,Duplicate in file",
-      "ORD-3002,Processing,,2026-12-26,New order 2",
-    ].join("\n");
-
-    const result = await orderAdminService.importOrdersFromSpreadsheet({
-      actorId: "6765000000000000000000aa",
-      buffer: Buffer.from(csv, "utf8"),
-      originalName: "orders.csv",
-    });
-
-    assert.equal(result.totalRows, 4);
-    assert.equal(result.insertedCount, 2);
-    assert.equal(result.skippedDuplicatesCount, 2);
-    assert.deepEqual(
-      insertedDocs.map((d) => d.orderId),
-      ["ORD-3001", "ORD-3002"]
-    );
-  } finally {
-    dbConfig.isDatabaseConnected = origIsDb;
-    Order.estimatedDocumentCount = origCount;
-    Order.find = origFind;
-    Order.insertMany = origInsertMany;
-    ActivityLog.create = origLogCreate;
   }
 });
 

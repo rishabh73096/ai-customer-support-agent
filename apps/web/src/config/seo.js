@@ -12,13 +12,13 @@ export const SITE_CONFIG = {
   name: "Risho",
   titleDefault: "Risho — AI Customer Support Platform",
   description:
-    "AI-powered customer support platform with real-time conversational AI, knowledge base search, order tracking assistance, and support ticket management.",
+    "AI-powered customer support platform with real-time conversational AI, knowledge base search, policy assistance, and support ticket management.",
   keywords: [
     "AI customer support",
     "customer support platform",
     "AI support desk",
     "knowledge base search",
-    "order status assistant",
+    "document Q&A assistant",
     "support ticket automation",
     "Risho",
   ],

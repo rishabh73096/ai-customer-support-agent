@@ -103,7 +103,6 @@ export default function AdminActivityLogsPage() {
               { value: "", label: "All target types" },
               { value: "user", label: "User" },
               { value: "ticket", label: "Ticket" },
-              { value: "order", label: "Order" },
               { value: "conversation", label: "Conversation" },
               { value: "message", label: "Message" },
               { value: "knowledge_document", label: "Knowledge Document" },

@@ -5,35 +5,12 @@
 const TOOL_DEFINITIONS = [
   {
     type: "function",
-    name: "getOrderStatus",
-    description:
-      "Retrieve the current shipping status, tracking number, and estimated delivery for a customer order.",
-    parameters: {
-      type: "object",
-      properties: {
-        orderId: {
-          type: "string",
-          description: "The customer order ID, e.g. ORD-4821 or #ORD-4821.",
-        },
-      },
-      required: ["orderId"],
-      additionalProperties: false,
-    },
-    strict: true,
-  },
-  {
-    type: "function",
     name: "getRefundPolicy",
     description:
-      "Retrieve the store's refund and return policy details, including refund window, eligibility, and processing time. Optionally accepts an orderId.",
+      "Retrieve the store's refund and return policy details, including refund window, eligibility, and processing time.",
     parameters: {
       type: "object",
-      properties: {
-        orderId: {
-          type: "string",
-          description: "Optional order ID for context.",
-        },
-      },
+      properties: {},
       required: [],
       additionalProperties: false,
     },
