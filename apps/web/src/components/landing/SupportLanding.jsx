@@ -12,7 +12,7 @@ import PublicFooter from "@/components/layout/PublicFooter";
 
 const QUICK_TOPICS = [
   "How does Knowledge Base Q&A work?",
-  "Learn about returns and refunds",
+  "Summarize an uploaded PDF or document",
   "Create a support ticket for my issue",
 ];
 
@@ -102,8 +102,8 @@ export default function SupportLanding({
           </h1>
 
           <p className="mt-3 max-w-md text-xs leading-relaxed text-[#DBEAFE]/90 sm:text-sm">
-            Search your question about uploaded documents, returns, billing, or
-            account settings to start a live conversation.
+            Search your question about uploaded documents or support tickets to
+            start a live conversation.
           </p>
 
           <form

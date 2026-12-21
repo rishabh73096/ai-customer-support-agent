@@ -1,7 +1,5 @@
 const { z } = require("zod");
 
-const getRefundPolicySchema = z.object({});
-
 const createSupportTicketSchema = z.object({
   subject: z
     .string({ required_error: "subject is required." })
@@ -40,7 +38,6 @@ function parseToolArguments(rawArguments) {
 }
 
 module.exports = {
-  getRefundPolicySchema,
   createSupportTicketSchema,
   parseToolArguments,
 };

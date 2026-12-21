@@ -7,7 +7,7 @@ import { buildPageMetadata, getAbsoluteUrl } from "@/config/seo";
 export const metadata = buildPageMetadata({
   title: "About Risho — AI Customer Support Platform",
   description:
-    "Learn what Risho is, how it automates customer support with streaming AI, grounded knowledge base retrieval, policy lookup tools, and support ticket management.",
+    "Learn what Risho is, how it automates customer support with streaming AI, grounded knowledge base retrieval, and support ticket management.",
   path: "/about",
 });
 
@@ -23,9 +23,9 @@ const CAPABILITIES = [
       "Extracts and chunks uploaded PDF, TXT, and Markdown documents into vector embeddings for grounded, source-cited answers.",
   },
   {
-    title: "Policy & Support Tools",
+    title: "Support Ticket Tools",
     detail:
-      "Executes schema-validated backend tools to retrieve return/refund policy details and create structured support tickets.",
+      "Executes schema-validated backend tools to create and escalate structured support tickets.",
   },
   {
     title: "Support Ticket Creation",
@@ -43,12 +43,12 @@ const FAQS = [
   {
     question: "What is Risho?",
     answer:
-      "Risho is an AI Customer Support Platform designed to help teams automate customer inquiries, answer questions from uploaded documents, explain refund policies, and create support tickets in one workspace.",
+      "Risho is an AI Customer Support Platform designed to help teams automate customer inquiries, answer questions from uploaded documents, and create support tickets in one workspace.",
   },
   {
     question: "How is Risho different from a basic scripted chatbot?",
     answer:
-      "Unlike static rule-based chatbots, Risho combines streaming language model responses with backend-validated function calling (for refund policies and ticket creation) and retrieval-augmented generation (RAG) grounded in your uploaded documents.",
+      "Unlike static rule-based chatbots, Risho combines streaming language model responses with backend-validated function calling (for ticket creation) and retrieval-augmented generation (RAG) grounded in your uploaded documents.",
   },
   {
     question: "What file formats does the Risho Knowledge Base support?",
@@ -130,8 +130,8 @@ export default function AboutPage() {
         <p className="mt-3 text-sm leading-relaxed text-[#374151] dark:text-[#CBD5E1]">
           Risho is an AI-powered customer support platform built to automate
           routine support conversations, answer questions directly from company
-          documents, explain refund policies, and escalate unresolved
-          issues into tracked support tickets.
+          documents, and escalate unresolved issues into tracked support
+          tickets.
         </p>
 
         <section className="mt-8">

@@ -68,16 +68,15 @@ test("2. Unknown order tool is rejected cleanly after order tool removal", async
   assert.equal(data.code, "UNKNOWN_TOOL");
 });
 
-test("3. getRefundPolicy tool returns policy without inventing approval", async () => {
+test("3. Unknown refund tool is rejected cleanly after refund tool removal", async () => {
   const res = await executeToolCall({
     name: "getRefundPolicy",
     rawArguments: JSON.stringify({}),
     callId: "call_ref_1",
   });
-  assert.equal(res.ok, true);
+  assert.equal(res.ok, false);
   const data = JSON.parse(res.output);
-  assert.ok(data.refundWindow.includes("30 days"));
-  assert.ok(data.policyDetails.includes("not approved automatically"));
+  assert.equal(data.code, "UNKNOWN_TOOL");
 });
 
 test("4. createSupportTicket validates, persists, and is idempotent on callId", async () => {
@@ -140,7 +139,7 @@ test("4. createSupportTicket validates, persists, and is idempotent on callId", 
 
 test("5. Invalid tool arguments are rejected safely", async () => {
   const malformed = await executeToolCall({
-    name: "getRefundPolicy",
+    name: "createSupportTicket",
     rawArguments: "{bad json",
     callId: "call_bad_1",
   });
@@ -234,8 +233,12 @@ test("9 & 10. Sequential tool calls + streaming response after tool call (Respon
               item: {
                 type: "function_call",
                 call_id: "call_seq_1",
-                name: "getRefundPolicy",
-                arguments: JSON.stringify({}),
+                name: "createSupportTicket",
+                arguments: JSON.stringify({
+                  subject: "Need document help",
+                  description: "Customer needs follow-up on uploaded file.",
+                  priority: "medium",
+                }),
               },
             };
             yield { type: "response.completed", response: { output: [] } };
@@ -250,8 +253,12 @@ test("9 & 10. Sequential tool calls + streaming response after tool call (Respon
               item: {
                 type: "function_call",
                 call_id: "call_seq_2",
-                name: "getRefundPolicy",
-                arguments: JSON.stringify({ orderId: "REF-1" }),
+                name: "createSupportTicket",
+                arguments: JSON.stringify({
+                  subject: "Second escalation",
+                  description: "Escalating second item for review.",
+                  priority: "high",
+                }),
               },
             };
             yield { type: "response.completed", response: { output: [] } };
@@ -260,8 +267,8 @@ test("9 & 10. Sequential tool calls + streaming response after tool call (Respon
         }
 
         async function* streamRound3() {
-          yield { type: "response.output_text.delta", delta: "Refund window " };
-          yield { type: "response.output_text.delta", delta: "is 30 days." };
+          yield { type: "response.output_text.delta", delta: "Support tickets " };
+          yield { type: "response.output_text.delta", delta: "have been created." };
           yield { type: "response.completed", response: { output: [] } };
         }
         return streamRound3();
@@ -270,6 +277,13 @@ test("9 & 10. Sequential tool calls + streaming response after tool call (Respon
   };
 
   const origGetClient = openaiConfig.getOpenAIClient;
+  const origConvFindOne = Conversation.findOne;
+  const origTicketFindOne = SupportTicket.findOne;
+  const origTicketCreate = SupportTicket.create;
+
+  Conversation.findOne = () => ({ select: () => ({ lean: async () => ({ _id: "c1" }) }) });
+  SupportTicket.findOne = () => ({ lean: async () => null });
+  SupportTicket.create = async (doc) => ({ ...doc, createdAt: new Date() });
   openaiConfig.getOpenAIClient = () => fakeClient;
   delete require.cache[require.resolve("../src/services/ai/openai.service")];
   const freshOpenaiService = require("../src/services/ai/openai.service");
@@ -277,9 +291,10 @@ test("9 & 10. Sequential tool calls + streaming response after tool call (Respon
   try {
     const stream = await freshOpenaiService.createResponseStream({
       instructions: "Be helpful.",
-      input: [{ role: "user", content: "Status and refund policy for ORD-4821?" }],
+      input: [{ role: "user", content: "Create tickets for my issues" }],
       tools: TOOL_DEFINITIONS,
       executeTool: executeToolCall,
+      context: { userId: "u1", conversationId: "c1" },
     });
 
     let text = "";
@@ -290,10 +305,10 @@ test("9 & 10. Sequential tool calls + streaming response after tool call (Respon
     }
 
     assert.equal(round, 3);
-    assert.equal(text, "Refund window is 30 days.");
+    assert.equal(text, "Support tickets have been created.");
     assert.equal(completedEvent.toolRecords.length, 2);
-    assert.equal(completedEvent.toolRecords[0].name, "getRefundPolicy");
-    assert.equal(completedEvent.toolRecords[1].name, "getRefundPolicy");
+    assert.equal(completedEvent.toolRecords[0].name, "createSupportTicket");
+    assert.equal(completedEvent.toolRecords[1].name, "createSupportTicket");
     assert.ok(
       seenInputs[1].some(
         (item) => item.type === "function_call_output" && item.call_id === "call_seq_1"
@@ -301,6 +316,9 @@ test("9 & 10. Sequential tool calls + streaming response after tool call (Respon
     );
   } finally {
     openaiConfig.getOpenAIClient = origGetClient;
+    Conversation.findOne = origConvFindOne;
+    SupportTicket.findOne = origTicketFindOne;
+    SupportTicket.create = origTicketCreate;
     env.openaiBaseUrl = prevBaseUrl;
     env.openaiModel = prevModel;
     delete require.cache[require.resolve("../src/services/ai/openai.service")];
@@ -372,8 +390,12 @@ test("12. Infinite tool loop is prevented by MAX_TOOL_ROUNDS", async () => {
           {
             type: "function_call",
             call_id: `call_loop_${Math.random()}`,
-            name: "getRefundPolicy",
-            arguments: JSON.stringify({}),
+            name: "createSupportTicket",
+            arguments: JSON.stringify({
+              subject: "Loop test",
+              description: "Testing tool loop limit",
+              priority: "low",
+            }),
           },
         ],
       }),

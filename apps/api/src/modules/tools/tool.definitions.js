@@ -5,19 +5,6 @@
 const TOOL_DEFINITIONS = [
   {
     type: "function",
-    name: "getRefundPolicy",
-    description:
-      "Retrieve the store's refund and return policy details, including refund window, eligibility, and processing time.",
-    parameters: {
-      type: "object",
-      properties: {},
-      required: [],
-      additionalProperties: false,
-    },
-    strict: false,
-  },
-  {
-    type: "function",
     name: "createSupportTicket",
     description:
       "Create a customer support ticket in the system when the customer has an issue requiring follow-up or escalation.",

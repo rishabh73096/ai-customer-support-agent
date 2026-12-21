@@ -1,8 +1,4 @@
-const {
-  getRefundPolicySchema,
-  createSupportTicketSchema,
-} = require("./tool.validation");
-const { getRefundPolicy } = require("./handlers/refund.handler");
+const { createSupportTicketSchema } = require("./tool.validation");
 const { createSupportTicket } = require("./handlers/ticket.handler");
 
 /**
@@ -10,11 +6,6 @@ const { createSupportTicket } = require("./handlers/ticket.handler");
  * Unknown tool names are rejected by the executor.
  */
 const TOOL_REGISTRY = Object.freeze({
-  getRefundPolicy: {
-    name: "getRefundPolicy",
-    schema: getRefundPolicySchema,
-    handler: getRefundPolicy,
-  },
   createSupportTicket: {
     name: "createSupportTicket",
     schema: createSupportTicketSchema,

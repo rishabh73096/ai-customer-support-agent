@@ -41,8 +41,8 @@ export default function TermsPage() {
             </h2>
             <p className="mt-1">
               AI responses are generated automatically to assist with support
-              inquiries and may not always be accurate. Important account,
-              billing, or refund decisions remain subject to verification by
+              inquiries and may not always be accurate. Important support
+              escalations and policy decisions remain subject to verification by
               support staff.
             </p>
           </section>
