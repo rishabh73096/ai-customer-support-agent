@@ -185,7 +185,7 @@ export default function ChatLayout() {
           onClearLegacyData={clearLegacyLocalData}
           user={user}
           onLogout={handleLogout}
-          onGoHome={() => setView("landing")}
+          onGoHome={() => setShowLandingExplicitly(true)}
           isOpen={isSidebarOpen}
           onClose={() => setIsSidebarOpen(false)}
         />
