@@ -119,6 +119,57 @@ async function removeMember(req, res, next) {
   }
 }
 
+async function listWidgetConversations(req, res, next) {
+  try {
+    const data = await workspaceService.listWidgetConversations(
+      req.user.id,
+      req.query
+    );
+    return res.status(200).json({ success: true, data });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function getWidgetConversationDetails(req, res, next) {
+  try {
+    const data = await workspaceService.getWidgetConversationDetails(
+      req.user.id,
+      req.params.id
+    );
+    return res.status(200).json({ success: true, data });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function updateWidgetConversationHandoff(req, res, next) {
+  try {
+    const data = await workspaceService.updateWidgetConversationHandoff({
+      userId: req.user.id,
+      conversationId: req.params.id,
+      action: req.validatedBody.action,
+    });
+    return res.status(200).json({ success: true, data });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function sendWidgetAgentReply(req, res, next) {
+  try {
+    const data = await workspaceService.sendWidgetAgentReply({
+      userId: req.user.id,
+      actorName: req.user.name,
+      conversationId: req.params.id,
+      content: req.validatedBody.content,
+    });
+    return res.status(201).json({ success: true, data });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   getOverview,
   updateWidget,
@@ -131,4 +182,8 @@ module.exports = {
   resumeSubscription,
   inviteMember,
   removeMember,
+  listWidgetConversations,
+  getWidgetConversationDetails,
+  updateWidgetConversationHandoff,
+  sendWidgetAgentReply,
 };

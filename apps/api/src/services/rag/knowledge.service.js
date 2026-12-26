@@ -41,6 +41,23 @@ function detectFileType(originalName = "", mimeType = "") {
   return null;
 }
 
+async function resolveKnowledgeOwnerId(userId) {
+  if (!userId) return userId;
+  const workspace = await Workspace.findOne({
+    $or: [
+      { ownerId: userId },
+      { members: { $elemMatch: { userId, status: "active" } } },
+    ],
+  })
+    .select("ownerId plan")
+    .lean()
+    .catch(() => null);
+  return {
+    effectiveUserId: workspace?.ownerId || userId,
+    workspace,
+  };
+}
+
 async function ingestDocument({ userId, buffer, originalName, mimeType, sizeBytes }) {
   assertDatabaseReady();
 
@@ -48,10 +65,10 @@ async function ingestDocument({ userId, buffer, originalName, mimeType, sizeByte
     throw new ApiError(401, "Authentication required.", "UNAUTHORIZED");
   }
 
-  const [workspace, docCount] = await Promise.all([
-    Workspace.findOne({ ownerId: userId }).select("plan").lean().catch(() => null),
-    KnowledgeDocument.countDocuments({ userId }),
-  ]);
+  const { effectiveUserId, workspace } = await resolveKnowledgeOwnerId(userId);
+  const docCount = await KnowledgeDocument.countDocuments({
+    userId: effectiveUserId,
+  });
   const planConfig = getPlanConfig(workspace?.plan || "free");
   if (docCount >= planConfig.limits.maxDocuments) {
     throw new ApiError(
@@ -78,7 +95,7 @@ async function ingestDocument({ userId, buffer, originalName, mimeType, sizeByte
   });
 
   const doc = await KnowledgeDocument.create({
-    userId,
+    userId: effectiveUserId,
     documentId,
     name: safeDisplayName,
     mimeType: mimeType || "application/octet-stream",
@@ -110,11 +127,11 @@ async function ingestDocument({ userId, buffer, originalName, mimeType, sizeByte
 
     const embeddings = await generateEmbeddings(
       chunks.map((c) => c.content),
-      { userId }
+      { userId: effectiveUserId }
     );
 
     const chunkDocs = chunks.map((chunk, idx) => ({
-      userId,
+      userId: effectiveUserId,
       documentRef: doc._id,
       documentId,
       documentName: chunk.documentName,
@@ -146,7 +163,8 @@ async function ingestDocument({ userId, buffer, originalName, mimeType, sizeByte
 
 async function listDocuments(userId) {
   assertDatabaseReady();
-  return KnowledgeDocument.find({ userId })
+  const { effectiveUserId } = await resolveKnowledgeOwnerId(userId);
+  return KnowledgeDocument.find({ userId: effectiveUserId })
     .select("-storagePath")
     .sort({ createdAt: -1 })
     .limit(100)
@@ -155,7 +173,8 @@ async function listDocuments(userId) {
 
 async function getDocumentById(id, userId) {
   assertDatabaseReady();
-  const doc = await KnowledgeDocument.findOne({ _id: id, userId })
+  const { effectiveUserId } = await resolveKnowledgeOwnerId(userId);
+  const doc = await KnowledgeDocument.findOne({ _id: id, userId: effectiveUserId })
     .select("-storagePath")
     .lean();
   if (!doc) {
@@ -166,16 +185,17 @@ async function getDocumentById(id, userId) {
 
 async function deleteDocument(id, userId) {
   assertDatabaseReady();
+  const { effectiveUserId } = await resolveKnowledgeOwnerId(userId);
   const doc = await KnowledgeDocument.findOneAndDelete({
     _id: id,
-    userId,
+    userId: effectiveUserId,
   }).lean();
   if (!doc) {
     throw new ApiError(404, "Knowledge document not found.", "DOCUMENT_NOT_FOUND");
   }
 
   await KnowledgeChunk.deleteMany({
-    userId,
+    userId: effectiveUserId,
     $or: [{ documentRef: doc._id }, { documentId: doc.documentId }],
   });
 
@@ -195,8 +215,9 @@ async function retrieveRelevantContext(
   }
 
   try {
+    const { effectiveUserId } = await resolveKnowledgeOwnerId(userId);
     const hasReadyDocs = await KnowledgeDocument.exists({
-      userId,
+      userId: effectiveUserId,
       status: "ready",
       ...(documentId ? { documentId } : {}),
     });
@@ -206,11 +227,11 @@ async function retrieveRelevantContext(
 
     const queryVector = await generateQueryEmbedding(queryText, {
       signal,
-      userId,
+      userId: effectiveUserId,
     });
     const chunks = await searchRelevantChunks({
       queryVector,
-      userId,
+      userId: effectiveUserId,
       documentId,
       topK: env.ragTopK,
       threshold: env.ragSimilarityThreshold,

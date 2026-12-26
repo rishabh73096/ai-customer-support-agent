@@ -9,6 +9,8 @@ const User = require("../models/User");
 const KnowledgeDocument = require("../models/KnowledgeDocument");
 const AiUsageLog = require("../models/AiUsageLog");
 const PaymentRequest = require("../models/PaymentRequest");
+const Conversation = require("../models/Conversation");
+const Message = require("../models/Message");
 const ApiError = require("../utils/ApiError");
 
 function assertDatabaseReady() {
@@ -36,9 +38,25 @@ function buildUpiUri({ upiId, payeeName, amountInr, referenceId, planName }) {
   return `upi://pay?${params.toString()}`;
 }
 
-async function getOrCreateWorkspace(userId) {
+async function resolveWorkspaceContext(userId) {
   assertDatabaseReady();
   let workspace = await Workspace.findOne({ ownerId: userId });
+  let isOwner = true;
+  let memberRole = "owner";
+
+  if (!workspace) {
+    workspace = await Workspace.findOne({
+      members: { $elemMatch: { userId, status: "active" } },
+    });
+    if (workspace) {
+      isOwner = false;
+      const memberEntry = (workspace.members || []).find(
+        (m) => String(m.userId) === String(userId) && m.status === "active"
+      );
+      memberRole = memberEntry?.role || "support_agent";
+    }
+  }
+
   if (!workspace) {
     const user = await User.findById(userId).select("name").lean();
     workspace = await Workspace.create({
@@ -59,11 +77,35 @@ async function getOrCreateWorkspace(userId) {
       },
     });
   }
+
+  return {
+    workspace,
+    ownerId: workspace.ownerId,
+    isOwner,
+    memberRole,
+  };
+}
+
+async function getOrCreateWorkspace(userId) {
+  const { workspace } = await resolveWorkspaceContext(userId);
   return workspace;
 }
 
+async function requireWorkspaceOwner(userId) {
+  const ctx = await resolveWorkspaceContext(userId);
+  if (!ctx.isOwner) {
+    throw new ApiError(
+      403,
+      "Only the workspace owner can manage billing, widget keys, or team seats.",
+      "WORKSPACE_OWNER_REQUIRED"
+    );
+  }
+  return ctx.workspace;
+}
+
 async function getWorkspaceOverview(userId) {
-  const workspace = await getOrCreateWorkspace(userId);
+  const { workspace, ownerId, isOwner, memberRole } =
+    await resolveWorkspaceContext(userId);
   const plan = getPlanConfig(workspace.plan);
 
   const startOfMonth = new Date();
@@ -74,17 +116,17 @@ async function getWorkspaceOverview(userId) {
       ? workspace.currentPeriodStart
       : startOfMonth;
 
-  const objectUserId =
-    typeof userId === "string" && mongoose.Types.ObjectId.isValid(userId)
-      ? new mongoose.Types.ObjectId(userId)
-      : userId;
+  const objectOwnerId =
+    typeof ownerId === "string" && mongoose.Types.ObjectId.isValid(ownerId)
+      ? new mongoose.Types.ObjectId(ownerId)
+      : ownerId;
 
   const [documentsUsed, usageAgg, payments] = await Promise.all([
-    KnowledgeDocument.countDocuments({ userId }),
+    KnowledgeDocument.countDocuments({ userId: objectOwnerId }),
     AiUsageLog.aggregate([
       {
         $match: {
-          userId: objectUserId,
+          userId: objectOwnerId,
           createdAt: { $gte: periodStart },
         },
       },
@@ -96,10 +138,12 @@ async function getWorkspaceOverview(userId) {
         },
       },
     ]),
-    PaymentRequest.find({ userId })
-      .sort({ createdAt: -1 })
-      .limit(10)
-      .lean(),
+    isOwner
+      ? PaymentRequest.find({ userId: objectOwnerId })
+          .sort({ createdAt: -1 })
+          .limit(10)
+          .lean()
+      : Promise.resolve([]),
   ]);
 
   const usage = usageAgg[0] || { messages: 0, tokens: 0 };
@@ -107,6 +151,8 @@ async function getWorkspaceOverview(userId) {
 
   return {
     workspace: workspace.toObject(),
+    isOwner,
+    memberRole,
     plan,
     plans: listPlanConfigs(),
     payments,
@@ -120,7 +166,7 @@ async function getWorkspaceOverview(userId) {
 }
 
 async function updateWorkspaceWidget(userId, payload) {
-  const workspace = await getOrCreateWorkspace(userId);
+  const workspace = await requireWorkspaceOwner(userId);
   const plan = getPlanConfig(workspace.plan);
 
   const wantsCustomBrand =
@@ -159,7 +205,7 @@ async function updateWorkspaceWidget(userId, payload) {
 }
 
 async function regenerateWidgetKey(userId) {
-  const workspace = await getOrCreateWorkspace(userId);
+  const workspace = await requireWorkspaceOwner(userId);
   workspace.widget.publicKey = generatePublicKey();
   await workspace.save();
   return getWorkspaceOverview(userId);
@@ -175,7 +221,7 @@ async function regenerateWidgetKey(userId) {
  */
 
 async function createQrPaymentRequest({ userId, planId }) {
-  const workspace = await getOrCreateWorkspace(userId);
+  const workspace = await requireWorkspaceOwner(userId);
   const targetPlan = getPlanConfig(planId);
 
   if (targetPlan.id !== "starter" && targetPlan.id !== "pro") {
@@ -308,7 +354,7 @@ async function cancelPaymentRequest({ userId, referenceId }) {
 }
 
 async function downgradeToFree(userId) {
-  const workspace = await getOrCreateWorkspace(userId);
+  const workspace = await requireWorkspaceOwner(userId);
   const freeLimits = getPlanConfig("free").limits;
   const seatsUsed = 1 + (workspace.members?.length || 0);
 
@@ -350,7 +396,7 @@ async function resumeSubscription(userId) {
 }
 
 async function inviteMember({ userId, email, role = "support_agent" }) {
-  const workspace = await getOrCreateWorkspace(userId);
+  const workspace = await requireWorkspaceOwner(userId);
   const owner = await User.findById(userId).select("email").lean();
   const normalizedEmail = String(email || "").trim().toLowerCase();
 
@@ -405,7 +451,7 @@ async function inviteMember({ userId, email, role = "support_agent" }) {
 }
 
 async function removeMember({ userId, memberId }) {
-  const workspace = await getOrCreateWorkspace(userId);
+  const workspace = await requireWorkspaceOwner(userId);
   const beforeCount = workspace.members.length;
   workspace.members = workspace.members.filter(
     (m) => String(m._id) !== String(memberId)
@@ -418,7 +464,100 @@ async function removeMember({ userId, memberId }) {
   return getWorkspaceOverview(userId);
 }
 
+async function listWidgetConversations(userId, query = {}) {
+  const { ownerId } = await resolveWorkspaceContext(userId);
+  const filter = { widgetOwnerId: ownerId, source: "widget" };
+  if (query.status) {
+    filter.status = query.status;
+  }
+  const items = await Conversation.find(filter)
+    .populate("assignedAgent", "name email")
+    .sort({ lastMessageAt: -1 })
+    .limit(50)
+    .lean();
+  return items;
+}
+
+async function getWidgetConversationDetails(userId, conversationId) {
+  const { ownerId } = await resolveWorkspaceContext(userId);
+  const conversation = await Conversation.findOne({
+    _id: conversationId,
+    widgetOwnerId: ownerId,
+    source: "widget",
+  })
+    .populate("assignedAgent", "name email")
+    .lean();
+  if (!conversation) {
+    throw new ApiError(404, "Widget conversation not found.", "CONVERSATION_NOT_FOUND");
+  }
+  const messages = await Message.find({ conversationId: conversation._id })
+    .sort({ createdAt: 1 })
+    .lean();
+  return { ...conversation, messages };
+}
+
+async function updateWidgetConversationHandoff({ userId, conversationId, action }) {
+  const { ownerId } = await resolveWorkspaceContext(userId);
+  const conversation = await Conversation.findOne({
+    _id: conversationId,
+    widgetOwnerId: ownerId,
+    source: "widget",
+  });
+  if (!conversation) {
+    throw new ApiError(404, "Widget conversation not found.", "CONVERSATION_NOT_FOUND");
+  }
+
+  if (action === "take_over") {
+    conversation.status = "agent_assigned";
+    conversation.assignedAgent = userId;
+  } else if (action === "return_to_ai") {
+    conversation.status = "active";
+    conversation.assignedAgent = null;
+  } else if (action === "close") {
+    conversation.status = "closed";
+  }
+
+  conversation.lastMessageAt = new Date();
+  await conversation.save();
+  return getWidgetConversationDetails(userId, conversationId);
+}
+
+async function sendWidgetAgentReply({ userId, actorName, conversationId, content }) {
+  const { ownerId } = await resolveWorkspaceContext(userId);
+  const conversation = await Conversation.findOne({
+    _id: conversationId,
+    widgetOwnerId: ownerId,
+    source: "widget",
+  });
+  if (!conversation) {
+    throw new ApiError(404, "Widget conversation not found.", "CONVERSATION_NOT_FOUND");
+  }
+
+  const trimmed = String(content || "").trim();
+  if (!trimmed) {
+    throw new ApiError(400, "Reply content cannot be empty.", "VALIDATION_ERROR");
+  }
+
+  const message = await Message.create({
+    userId: null,
+    conversationId: conversation._id,
+    role: "agent",
+    senderName: actorName || "Support Agent",
+    content: trimmed,
+    status: "completed",
+  });
+
+  conversation.status = "agent_assigned";
+  conversation.assignedAgent = userId;
+  conversation.lastMessageAt = message.createdAt || new Date();
+  await conversation.save();
+
+  const updated = await getWidgetConversationDetails(userId, conversationId);
+  return { conversation: updated, message: message.toObject() };
+}
+
 module.exports = {
+  resolveWorkspaceContext,
   getOrCreateWorkspace,
   getWorkspaceOverview,
   updateWorkspaceWidget,
@@ -431,4 +570,8 @@ module.exports = {
   resumeSubscription,
   inviteMember,
   removeMember,
+  listWidgetConversations,
+  getWidgetConversationDetails,
+  updateWidgetConversationHandoff,
+  sendWidgetAgentReply,
 };

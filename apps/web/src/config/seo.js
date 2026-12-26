@@ -1,4 +1,4 @@
-const DEFAULT_PRODUCTION_URL = "https://risho.example.com";
+const DEFAULT_PRODUCTION_URL = "https://ai-support-rose.vercel.app";
 
 export function getSiteUrl() {
   const raw = (process.env.NEXT_PUBLIC_SITE_URL || "").trim();
@@ -10,15 +10,19 @@ export function getSiteUrl() {
 
 export const SITE_CONFIG = {
   name: "Risho",
-  titleDefault: "Risho — AI Customer Support Platform",
+  titleDefault:
+    "Risho — Automated AI Customer Support for Travel, Salons & E-commerce",
   description:
-    "AI-powered customer support platform with real-time conversational AI, knowledge base search, policy assistance, and support ticket management.",
+    "Automated AI customer support SaaS for travel agencies, salons, e-commerce stores, and service teams. Upload documents for RAG Q&A, embed a website chat widget, and hand off to live human agents.",
   keywords: [
     "AI customer support",
-    "customer support platform",
-    "AI support desk",
-    "knowledge base search",
-    "document Q&A assistant",
+    "automated customer support system",
+    "AI chatbot for travel agency",
+    "AI customer support for salon",
+    "e-commerce AI support widget",
+    "embeddable AI chat widget",
+    "knowledge base RAG chatbot",
+    "live agent handoff",
     "support ticket automation",
     "Risho",
   ],

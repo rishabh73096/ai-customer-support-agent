@@ -63,4 +63,20 @@ export const workspaceService = {
     }),
   removeMember: (memberId) =>
     requestWorkspace(`/members/${memberId}`, { method: "DELETE" }),
+  listWidgetConversations: (status = "") =>
+    requestWorkspace(
+      `/widget/conversations${status ? `?status=${encodeURIComponent(status)}` : ""}`
+    ),
+  getWidgetConversationDetails: (id) =>
+    requestWorkspace(`/widget/conversations/${id}`),
+  updateWidgetConversationHandoff: (id, action) =>
+    requestWorkspace(`/widget/conversations/${id}/handoff`, {
+      method: "PATCH",
+      body: { action },
+    }),
+  sendWidgetAgentReply: (id, content) =>
+    requestWorkspace(`/widget/conversations/${id}/reply`, {
+      method: "POST",
+      body: { content },
+    }),
 };

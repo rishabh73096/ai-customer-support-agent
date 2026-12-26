@@ -15,11 +15,17 @@ async function assertUserWithinBudget(userId) {
       ? new mongoose.Types.ObjectId(userId)
       : userId;
 
-  const workspace = await Workspace.findOne({ ownerId: objectUserId })
-    .select("plan subscriptionStatus currentPeriodStart")
+  const workspace = await Workspace.findOne({
+    $or: [
+      { ownerId: objectUserId },
+      { members: { $elemMatch: { userId: objectUserId, status: "active" } } },
+    ],
+  })
+    .select("ownerId plan subscriptionStatus currentPeriodStart")
     .lean()
     .catch(() => null);
 
+  const billingOwnerId = workspace?.ownerId || objectUserId;
   const planConfig = getPlanConfig(workspace?.plan || "free");
   const startOfMonth = new Date();
   startOfMonth.setUTCDate(1);
@@ -39,7 +45,7 @@ async function assertUserWithinBudget(userId) {
       AiUsageLog.aggregate([
         {
           $match: {
-            userId: objectUserId,
+            userId: billingOwnerId,
             createdAt: { $gte: periodStart },
           },
         },

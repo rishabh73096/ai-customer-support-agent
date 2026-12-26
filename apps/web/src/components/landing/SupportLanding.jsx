@@ -16,6 +16,46 @@ const QUICK_TOPICS = [
   "Create a support ticket for my issue",
 ];
 
+const INDUSTRY_USE_CASES = [
+  {
+    title: "Travel Agencies",
+    tag: "Itineraries & Visas",
+    description:
+      "Upload tour packages, visa checklists, and cancellation policies. Visitors get instant, grounded answers on your website 24/7.",
+  },
+  {
+    title: "Salons & Wellness",
+    tag: "Services & Pricing",
+    description:
+      "Share your service menu, branch timings, and aftercare guides so clients can check prices and escalate to staff when needed.",
+  },
+  {
+    title: "E-commerce & SaaS",
+    tag: "Policies & Tickets",
+    description:
+      "Embed a lightweight chat widget in one line of HTML to handle shipping, returns, and technical FAQs with live agent handoff.",
+  },
+];
+
+const LANDING_FAQS = [
+  {
+    q: "What is Risho?",
+    a: "Risho is an automated AI customer support platform with document-grounded Knowledge Base Q&A (RAG), an embeddable website chat widget, support ticket creation, and live human agent handoff.",
+  },
+  {
+    q: "How can travel agencies, salons, or e-commerce stores use Risho?",
+    a: "Upload your business PDFs, TXT, or Markdown guides, copy your workspace's embeddable <script> snippet onto your website, and let Risho answer visitor questions accurately from your documents.",
+  },
+  {
+    q: "Can a human agent take over from the AI?",
+    a: "Yes. Customers and website visitors can click Talk to human at any time, pausing AI replies so your support team can respond live from the dashboard.",
+  },
+  {
+    q: "Does every account get its own chat widget?",
+    a: "Yes. Every registered workspace receives a unique public widget key, configurable brand settings, allowed domain rules, and plan-based document and message quotas.",
+  },
+];
+
 export default function SupportLanding({
   onSearchSubmit,
   onOpenChat,
@@ -86,7 +126,7 @@ export default function SupportLanding({
           </div>
         </header>
 
-        <main className="flex flex-1 flex-col items-center justify-center px-5 py-12 text-center sm:px-8">
+        <main className="flex min-h-[calc(100dvh-3.5rem)] flex-col items-center justify-center px-5 py-12 text-center sm:px-8">
           <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#0D1321]/70 px-3 py-1 text-[11px] font-medium text-white/90">
             <span
               className="h-1.5 w-1.5 rounded-full bg-[#10B981]"
@@ -146,6 +186,169 @@ export default function SupportLanding({
             ))}
           </div>
         </main>
+
+        <section
+          aria-labelledby="bento-heading"
+          className="border-t border-white/15 bg-[#F6F7FB] px-5 py-14 text-[#111827] dark:bg-[#0B0F19] dark:text-[#F3F4F6] sm:px-8"
+        >
+          <div className="mx-auto max-w-5xl">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#2563EB] dark:text-[#60A5FA]">
+                  Platform Architecture
+                </p>
+                <h2
+                  id="bento-heading"
+                  className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl"
+                >
+                  One support workspace for every customer touchpoint
+                </h2>
+              </div>
+              <p className="max-w-sm text-xs leading-relaxed text-[#4B5563] dark:text-[#94A3B8]">
+                Built for travel agencies, salons, and e-commerce teams that
+                need accurate answers from their own documents.
+              </p>
+            </div>
+
+            <div className="mt-8 grid grid-cols-1 gap-3 md:grid-cols-3">
+              {/* Bento 1: Wide feature with real document-grounding preview */}
+              <article className="flex flex-col justify-between rounded-lg border border-[#E5E7EB] bg-white p-5 dark:border-[#1E293B] dark:bg-[#13192B] md:col-span-2">
+                <div>
+                  <span className="text-[11px] font-medium text-[#2563EB] dark:text-[#60A5FA]">
+                    01 / Knowledge Base RAG
+                  </span>
+                  <h3 className="mt-1 text-sm font-semibold">
+                    Answers strictly grounded in your uploaded files
+                  </h3>
+                  <p className="mt-1 max-w-lg text-xs leading-relaxed text-[#4B5563] dark:text-[#94A3B8]">
+                    Upload tour itineraries, salon service menus, or store
+                    return policies in PDF, TXT, or Markdown. Responses cite
+                    exact pages instead of guessing.
+                  </p>
+                </div>
+                <div className="mt-4 grid grid-cols-1 gap-2 border-t border-[#E5E7EB] pt-3 text-[11px] dark:border-[#1E293B] sm:grid-cols-3">
+                  <div className="rounded border border-[#E5E7EB] bg-[#F6F7FB] px-2.5 py-2 dark:border-[#1E293B] dark:bg-[#0F172A]">
+                    <p className="font-mono font-medium">Europe-Packages.pdf</p>
+                    <p className="mt-0.5 text-[#6B7280] dark:text-[#94A3B8]">
+                      Travel Agency • p.4 cited
+                    </p>
+                  </div>
+                  <div className="rounded border border-[#E5E7EB] bg-[#F6F7FB] px-2.5 py-2 dark:border-[#1E293B] dark:bg-[#0F172A]">
+                    <p className="font-mono font-medium">Salon-Rate-Card.pdf</p>
+                    <p className="mt-0.5 text-[#6B7280] dark:text-[#94A3B8]">
+                      Salon &amp; Spa • p.2 cited
+                    </p>
+                  </div>
+                  <div className="rounded border border-[#E5E7EB] bg-[#F6F7FB] px-2.5 py-2 dark:border-[#1E293B] dark:bg-[#0F172A]">
+                    <p className="font-mono font-medium">Return-Policy.md</p>
+                    <p className="mt-0.5 text-[#6B7280] dark:text-[#94A3B8]">
+                      E-commerce • Indexed
+                    </p>
+                  </div>
+                </div>
+              </article>
+
+              {/* Bento 2: Embeddable script */}
+              <article className="flex flex-col justify-between rounded-lg border border-[#E5E7EB] bg-white p-5 dark:border-[#1E293B] dark:bg-[#13192B]">
+                <div>
+                  <span className="text-[11px] font-medium text-[#2563EB] dark:text-[#60A5FA]">
+                    02 / Website Widget
+                  </span>
+                  <h3 className="mt-1 text-sm font-semibold">
+                    One-line embed for any site
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-[#4B5563] dark:text-[#94A3B8]">
+                    Every registered workspace gets a unique public key and
+                    isolated Shadow DOM chat widget.
+                  </p>
+                </div>
+                <pre className="mt-4 overflow-x-auto rounded border border-[#E5E7EB] bg-[#F6F7FB] p-2.5 font-mono text-[10px] leading-relaxed text-[#111827] dark:border-[#1E293B] dark:bg-[#0F172A] dark:text-[#CBD5E1]">
+                  {`<script\n  src="/widget.js"\n  data-key="risho_pk_..."\n  defer\n></script>`}
+                </pre>
+              </article>
+
+              {/* Bento 3: Human handoff */}
+              <article className="flex flex-col justify-between rounded-lg border border-[#E5E7EB] bg-white p-5 dark:border-[#1E293B] dark:bg-[#13192B]">
+                <div>
+                  <span className="text-[11px] font-medium text-[#2563EB] dark:text-[#60A5FA]">
+                    03 / Live Handoff
+                  </span>
+                  <h3 className="mt-1 text-sm font-semibold">
+                    Human takeover on demand
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-[#4B5563] dark:text-[#94A3B8]">
+                    When a visitor clicks Talk to human, AI pauses and your team
+                    replies live from the inbox.
+                  </p>
+                </div>
+                <div className="mt-4 flex items-center justify-between rounded border border-[#E5E7EB] bg-[#F6F7FB] px-3 py-2 text-[11px] dark:border-[#1E293B] dark:bg-[#0F172A]">
+                  <span className="font-medium">AI Assistant</span>
+                  <span className="text-[#9CA3AF]">→</span>
+                  <span className="font-medium text-[#B45309] dark:text-[#FCD34D]">
+                    Agent Queue
+                  </span>
+                  <span className="text-[#9CA3AF]">→</span>
+                  <span className="font-medium text-[#047857] dark:text-[#6EE7B7]">
+                    Live Reply
+                  </span>
+                </div>
+              </article>
+
+              {/* Bento 4: Wide industry breakdown */}
+              <article className="rounded-lg border border-[#E5E7EB] bg-white p-5 dark:border-[#1E293B] dark:bg-[#13192B] md:col-span-2">
+                <span className="text-[11px] font-medium text-[#2563EB] dark:text-[#60A5FA]">
+                  04 / Industry Workflows
+                </span>
+                <h3 className="mt-1 text-sm font-semibold">
+                  Configured in minutes for your business type
+                </h3>
+                <div className="mt-4 grid grid-cols-1 divide-y divide-[#E5E7EB] border-t border-[#E5E7EB] pt-3 dark:divide-[#1E293B] dark:border-[#1E293B] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                  {INDUSTRY_USE_CASES.map((item, idx) => (
+                    <div
+                      key={item.title}
+                      className={`${idx > 0 ? "pt-3 sm:pt-0 sm:pl-4" : ""} ${idx < 2 ? "pb-3 sm:pb-0 sm:pr-4" : ""}`}
+                    >
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-[#6B7280] dark:text-[#94A3B8]">
+                        {item.tag}
+                      </p>
+                      <p className="mt-1 text-xs font-semibold">{item.title}</p>
+                      <p className="mt-1 text-[11px] leading-relaxed text-[#4B5563] dark:text-[#94A3B8]">
+                        {item.description}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="faq-heading"
+          className="border-t border-[#E5E7EB] bg-white px-5 py-12 text-[#111827] dark:border-[#1E293B] dark:bg-[#0F1422] dark:text-[#F3F4F6] sm:px-8"
+        >
+          <div className="mx-auto max-w-5xl">
+            <h2
+              id="faq-heading"
+              className="text-base font-semibold tracking-tight sm:text-lg"
+            >
+              Frequently Asked Questions
+            </h2>
+            <dl className="mt-4 grid grid-cols-1 divide-y divide-[#E5E7EB] border-t border-[#E5E7EB] dark:divide-[#1E293B] dark:border-[#1E293B] sm:grid-cols-2 sm:gap-x-8 sm:divide-y-0">
+              {LANDING_FAQS.map((item) => (
+                <div
+                  key={item.q}
+                  className="border-b border-[#E5E7EB] py-4 dark:border-[#1E293B]"
+                >
+                  <dt className="text-xs font-semibold">{item.q}</dt>
+                  <dd className="mt-1.5 text-xs leading-relaxed text-[#4B5563] dark:text-[#94A3B8]">
+                    {item.a}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
 
         <PublicFooter variant="landing" />
       </div>

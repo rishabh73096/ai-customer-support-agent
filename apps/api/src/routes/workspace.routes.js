@@ -37,6 +37,18 @@ const inviteMemberSchema = z.object({
   role: z.enum(["support_agent", "member"]).optional().default("support_agent"),
 });
 
+const widgetHandoffSchema = z.object({
+  action: z.enum(["take_over", "return_to_ai", "close"]),
+});
+
+const widgetReplySchema = z.object({
+  content: z
+    .string({ required_error: "Reply content is required." })
+    .trim()
+    .min(1, "Reply cannot be empty.")
+    .max(4000, "Reply must not exceed 4000 characters."),
+});
+
 router.use(authenticate);
 router.use(apiRateLimiter);
 
@@ -74,6 +86,26 @@ router.delete(
   "/members/:memberId",
   validateObjectId("memberId"),
   workspaceController.removeMember
+);
+
+// Workspace Widget Inbox (owner + active workspace teammates)
+router.get("/widget/conversations", workspaceController.listWidgetConversations);
+router.get(
+  "/widget/conversations/:id",
+  validateObjectId("id"),
+  workspaceController.getWidgetConversationDetails
+);
+router.patch(
+  "/widget/conversations/:id/handoff",
+  validateObjectId("id"),
+  validateBody(widgetHandoffSchema),
+  workspaceController.updateWidgetConversationHandoff
+);
+router.post(
+  "/widget/conversations/:id/reply",
+  validateObjectId("id"),
+  validateBody(widgetReplySchema),
+  workspaceController.sendWidgetAgentReply
 );
 
 module.exports = router;

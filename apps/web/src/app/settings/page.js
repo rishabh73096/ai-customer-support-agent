@@ -27,6 +27,7 @@ import { API_BASE_URL } from "@/services/apiClient";
 
 const SETTINGS_TABS = [
   { id: "overview", label: "Overview", icon: OverviewIcon },
+  { id: "inbox", label: "Widget Inbox", icon: AlertIcon },
   { id: "billing", label: "Plans & QR Billing", icon: RefreshIcon },
   { id: "team", label: "Team & Seats", icon: UserProfileIcon },
   { id: "widget", label: "Embed Widget", icon: ThreadIcon },
@@ -70,6 +71,13 @@ export default function SettingsPage() {
     allowedDomainsText: "",
   });
 
+  // Widget Inbox state
+  const [widgetChats, setWidgetChats] = useState([]);
+  const [isLoadingInbox, setIsLoadingInbox] = useState(false);
+  const [selectedChat, setSelectedChat] = useState(null);
+  const [agentReplyText, setAgentReplyText] = useState("");
+  const [isSendingAgentReply, setIsSendingAgentReply] = useState(false);
+
   const applyOverview = useCallback((data) => {
     setOverview(data);
     if (data?.workspace?.widget) {
@@ -108,6 +116,41 @@ export default function SettingsPage() {
       });
     }
   }, [isAuthLoading, isAuthenticated, router, loadWorkspace]);
+
+  const loadWidgetInbox = useCallback(async () => {
+    setIsLoadingInbox(true);
+    try {
+      const list = await workspaceService.listWidgetConversations();
+      setWidgetChats(Array.isArray(list) ? list : []);
+    } catch {
+      // Handled silently on tab switch
+    } finally {
+      setIsLoadingInbox(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isAuthenticated && activeTab === "inbox") {
+      queueMicrotask(() => {
+        loadWidgetInbox();
+      });
+    }
+  }, [isAuthenticated, activeTab, loadWidgetInbox]);
+
+  useEffect(() => {
+    if (!selectedChat?._id) return undefined;
+    const timer = setInterval(async () => {
+      try {
+        const latest = await workspaceService.getWidgetConversationDetails(
+          selectedChat._id
+        );
+        setSelectedChat(latest);
+      } catch {
+        // Ignore transient polling errors
+      }
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [selectedChat?._id]);
 
   const handleStartQrUpgrade = async (planId) => {
     setIsProcessingBilling(true);
@@ -492,6 +535,98 @@ export default function SettingsPage() {
                   </section>
                 </div>
               </div>
+            )}
+
+            {activeTab === "inbox" && (
+              <section className="rounded-lg border border-[#E5E7EB] bg-white p-5 space-y-4 dark:border-[#1E293B] dark:bg-[#13192B]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-semibold">
+                      Website Widget Inbox
+                    </h2>
+                    <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                      View visitor conversations from your embedded widget and
+                      take over live when needed.
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={loadWidgetInbox}
+                    disabled={isLoadingInbox}
+                  >
+                    {isLoadingInbox ? "Refreshing..." : "Refresh"}
+                  </Button>
+                </div>
+
+                {widgetChats.length === 0 ? (
+                  <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                    {isLoadingInbox
+                      ? "Loading widget conversations..."
+                      : "No website widget conversations yet."}
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[#E5E7EB] text-[11px] text-[#6B7280] dark:border-[#1E293B] dark:text-[#94A3B8]">
+                          <th className="py-2 pr-3 font-medium">Conversation</th>
+                          <th className="py-2 pr-3 font-medium">Status</th>
+                          <th className="py-2 pr-3 font-medium">Last Activity</th>
+                          <th className="py-2 font-medium">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {widgetChats.map((chat) => (
+                          <tr
+                            key={chat._id}
+                            className="border-b border-[#E5E7EB]/60 dark:border-[#1E293B]/60"
+                          >
+                            <td className="py-2.5 pr-3">
+                              <p className="font-medium truncate max-w-xs">
+                                {chat.title}
+                              </p>
+                              <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                                Visitor: {chat.visitorId || "anonymous"}
+                              </p>
+                            </td>
+                            <td className="py-2.5 pr-3">
+                              <StatusBadge value={chat.status} />
+                            </td>
+                            <td className="py-2.5 pr-3 text-[#6B7280] dark:text-[#94A3B8]">
+                              {chat.lastMessageAt
+                                ? new Date(chat.lastMessageAt).toLocaleString()
+                                : "—"}
+                            </td>
+                            <td className="py-2.5">
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={async () => {
+                                  try {
+                                    const details =
+                                      await workspaceService.getWidgetConversationDetails(
+                                        chat._id
+                                      );
+                                    setSelectedChat(details);
+                                  } catch (err) {
+                                    setWorkspaceError(
+                                      err?.message ||
+                                        "Failed to open conversation."
+                                    );
+                                  }
+                                }}
+                              >
+                                Open
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
             )}
 
             {activeTab === "billing" && (
@@ -1035,6 +1170,140 @@ export default function SettingsPage() {
           </div>
         </main>
       </div>
+
+      <SlideOverDrawer
+        isOpen={Boolean(selectedChat)}
+        title={selectedChat?.title || "Widget Conversation"}
+        subtitle={
+          selectedChat
+            ? `Visitor: ${selectedChat.visitorId || "anonymous"}`
+            : ""
+        }
+        onClose={() => setSelectedChat(null)}
+      >
+        {selectedChat && (
+          <div className="space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2.5 dark:border-[#1E293B]">
+              <StatusBadge value={selectedChat.status} />
+              <div className="flex flex-wrap gap-1.5">
+                {selectedChat.status !== "agent_assigned" && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={async () => {
+                      const updated =
+                        await workspaceService.updateWidgetConversationHandoff(
+                          selectedChat._id,
+                          "take_over"
+                        );
+                      setSelectedChat(updated);
+                      loadWidgetInbox();
+                    }}
+                  >
+                    Take Over
+                  </Button>
+                )}
+                {selectedChat.status !== "active" && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={async () => {
+                      const updated =
+                        await workspaceService.updateWidgetConversationHandoff(
+                          selectedChat._id,
+                          "return_to_ai"
+                        );
+                      setSelectedChat(updated);
+                      loadWidgetInbox();
+                    }}
+                  >
+                    Return to AI
+                  </Button>
+                )}
+                {selectedChat.status !== "closed" && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={async () => {
+                      const updated =
+                        await workspaceService.updateWidgetConversationHandoff(
+                          selectedChat._id,
+                          "close"
+                        );
+                      setSelectedChat(updated);
+                      loadWidgetInbox();
+                    }}
+                  >
+                    Close
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              {(selectedChat.messages || []).map((m) => (
+                <div
+                  key={m._id}
+                  className="rounded-md border border-[#E5E7EB] p-3 dark:border-[#1E293B] dark:bg-[#0F172A]"
+                >
+                  <div className="flex items-center justify-between text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                    <span className="font-semibold capitalize text-[#111827] dark:text-[#F3F4F6]">
+                      {m.role === "agent"
+                        ? `${m.senderName || "Agent"} (Human)`
+                        : m.role}
+                    </span>
+                    <span>{new Date(m.createdAt).toLocaleTimeString()}</span>
+                  </div>
+                  <p className="mt-1 whitespace-pre-wrap">{m.content}</p>
+                </div>
+              ))}
+            </div>
+
+            {selectedChat.status !== "closed" && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const text = agentReplyText.trim();
+                  if (!text) return;
+                  setIsSendingAgentReply(true);
+                  try {
+                    const res = await workspaceService.sendWidgetAgentReply(
+                      selectedChat._id,
+                      text
+                    );
+                    setSelectedChat(res.conversation);
+                    setAgentReplyText("");
+                    loadWidgetInbox();
+                  } catch (err) {
+                    setWorkspaceError(err?.message || "Failed to send reply.");
+                  } finally {
+                    setIsSendingAgentReply(false);
+                  }
+                }}
+                className="space-y-2 border-t border-[#E5E7EB] pt-3 dark:border-[#1E293B]"
+              >
+                <textarea
+                  rows={3}
+                  value={agentReplyText}
+                  onChange={(e) => setAgentReplyText(e.target.value)}
+                  placeholder="Reply live to website visitor..."
+                  className="w-full rounded-md border border-[#E5E7EB] bg-white p-2.5 text-xs dark:border-[#1E293B] dark:bg-[#0F172A]"
+                />
+                <div className="flex justify-end">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    disabled={isSendingAgentReply || !agentReplyText.trim()}
+                  >
+                    {isSendingAgentReply ? "Sending..." : "Send Reply"}
+                  </Button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
+      </SlideOverDrawer>
 
       <SlideOverDrawer
         isOpen={Boolean(qrSession)}
