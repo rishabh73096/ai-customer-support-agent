@@ -71,6 +71,12 @@ const NAV_GROUPS = [
         roles: ["admin"],
       },
       {
+        href: "/admin/payments",
+        label: "Payments",
+        icon: RefreshIcon,
+        roles: ["admin"],
+      },
+      {
         href: "/admin/activity-logs",
         label: "Activity Logs",
         icon: AlertIcon,

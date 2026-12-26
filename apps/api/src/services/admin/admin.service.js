@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const mongoose = require("mongoose");
 const { isDatabaseConnected } = require("../../config/db");
 const User = require("../../models/User");
@@ -9,6 +10,8 @@ const KnowledgeChunk = require("../../models/KnowledgeChunk");
 const AiUsageLog = require("../../models/AiUsageLog");
 const ActivityLog = require("../../models/ActivityLog");
 const AdminSettings = require("../../models/AdminSettings");
+const PaymentRequest = require("../../models/PaymentRequest");
+const Workspace = require("../../models/Workspace");
 const ApiError = require("../../utils/ApiError");
 const storageService = require("../storage/storage.service");
 const { recordActivity } = require("./activity.service");
@@ -353,6 +356,7 @@ async function listConversations(query = {}) {
   const [items, total] = await Promise.all([
     Conversation.find(filter)
       .populate("userId", "name email")
+      .populate("assignedAgent", "name email")
       .sort({ lastMessageAt: -1 })
       .skip(skip)
       .limit(limit)
@@ -370,6 +374,7 @@ async function getConversationDetails(conversationId) {
   assertDatabaseReady();
   const conversation = await Conversation.findById(conversationId)
     .populate("userId", "name email role")
+    .populate("assignedAgent", "name email role")
     .lean();
   if (!conversation) {
     throw new ApiError(404, "Conversation not found.", "CONVERSATION_NOT_FOUND");
@@ -382,6 +387,80 @@ async function getConversationDetails(conversationId) {
   return {
     ...conversation,
     messages,
+  };
+}
+
+async function updateConversationHandoff({ actorId, conversationId, action }) {
+  assertDatabaseReady();
+  const conversation = await Conversation.findById(conversationId);
+  if (!conversation) {
+    throw new ApiError(404, "Conversation not found.", "CONVERSATION_NOT_FOUND");
+  }
+
+  if (action === "take_over") {
+    conversation.status = "agent_assigned";
+    conversation.assignedAgent = actorId;
+  } else if (action === "return_to_ai") {
+    conversation.status = "active";
+    conversation.assignedAgent = null;
+  } else if (action === "close") {
+    conversation.status = "closed";
+  }
+
+  conversation.lastMessageAt = new Date();
+  await conversation.save();
+
+  await recordActivity({
+    actorId,
+    action: `conversation.handoff_${action}`,
+    targetType: "conversation",
+    targetId: String(conversation._id),
+    metadata: { status: conversation.status },
+  });
+
+  return getConversationDetails(conversationId);
+}
+
+async function sendAgentReply({ actorId, actorName, conversationId, content }) {
+  assertDatabaseReady();
+  const conversation = await Conversation.findById(conversationId);
+  if (!conversation) {
+    throw new ApiError(404, "Conversation not found.", "CONVERSATION_NOT_FOUND");
+  }
+
+  const trimmed = String(content || "").trim();
+  if (!trimmed) {
+    throw new ApiError(400, "Reply message cannot be empty.", "VALIDATION_ERROR");
+  }
+
+  const message = await Message.create({
+    userId: conversation.userId || null,
+    conversationId: conversation._id,
+    role: "agent",
+    senderName: actorName || "Support Agent",
+    content: trimmed,
+    status: "completed",
+  });
+
+  conversation.status = "agent_assigned";
+  if (!conversation.assignedAgent) {
+    conversation.assignedAgent = actorId;
+  }
+  conversation.lastMessageAt = message.createdAt || new Date();
+  await conversation.save();
+
+  await recordActivity({
+    actorId,
+    action: "conversation.agent_replied",
+    targetType: "conversation",
+    targetId: String(conversation._id),
+    metadata: { messageId: String(message._id) },
+  });
+
+  const updated = await getConversationDetails(conversationId);
+  return {
+    conversation: updated,
+    message: message.toObject(),
   };
 }
 
@@ -901,22 +980,87 @@ async function listActivityLogs(query = {}) {
   };
 }
 
+function generateWidgetPublicKey() {
+  return `risho_pk_${crypto.randomBytes(16).toString("hex")}`;
+}
+
 async function getSettings() {
   assertDatabaseReady();
   let settings = await AdminSettings.findOne({ key: "default" }).lean();
   if (!settings) {
-    settings = { key: "default", modelPricing: [], ragEnabled: true };
+    settings = await AdminSettings.create({
+      key: "default",
+      modelPricing: [],
+      ragEnabled: true,
+      widget: {
+        enabled: true,
+        publicKey: generateWidgetPublicKey(),
+        brandName: "Risho Support",
+        welcomeMessage: "Hi! How can we help you today?",
+        accentColor: "#2563EB",
+        allowedDomains: [],
+      },
+    });
+    settings = settings.toObject();
+  } else if (!settings.widget?.publicKey) {
+    settings = await AdminSettings.findOneAndUpdate(
+      { key: "default" },
+      {
+        $set: {
+          "widget.publicKey": generateWidgetPublicKey(),
+        },
+      },
+      { new: true }
+    ).lean();
   }
   return settings;
 }
 
-async function updateSettings({ actorId, modelPricing, ragEnabled }) {
+async function updateSettings({
+  actorId,
+  modelPricing,
+  ragEnabled,
+  widget,
+  regenerateWidgetKey,
+}) {
   assertDatabaseReady();
+  const existing = await getSettings();
+
   const update = {
     updatedBy: actorId,
     ...(modelPricing !== undefined ? { modelPricing } : {}),
     ...(ragEnabled !== undefined ? { ragEnabled } : {}),
   };
+
+  if (widget || regenerateWidgetKey) {
+    const currentWidget = existing.widget || {};
+    update.widget = {
+      enabled:
+        widget?.enabled !== undefined
+          ? widget.enabled
+          : currentWidget.enabled !== false,
+      publicKey: regenerateWidgetKey
+        ? generateWidgetPublicKey()
+        : currentWidget.publicKey || generateWidgetPublicKey(),
+      brandName:
+        widget?.brandName !== undefined
+          ? widget.brandName
+          : currentWidget.brandName || "Risho Support",
+      welcomeMessage:
+        widget?.welcomeMessage !== undefined
+          ? widget.welcomeMessage
+          : currentWidget.welcomeMessage || "Hi! How can we help you today?",
+      accentColor:
+        widget?.accentColor !== undefined
+          ? widget.accentColor
+          : currentWidget.accentColor || "#2563EB",
+      allowedDomains:
+        widget?.allowedDomains !== undefined
+          ? widget.allowedDomains
+          : currentWidget.allowedDomains || [],
+      knowledgeOwnerId: currentWidget.knowledgeOwnerId || actorId,
+    };
+  }
 
   const settings = await AdminSettings.findOneAndUpdate(
     { key: "default" },
@@ -932,10 +1076,100 @@ async function updateSettings({ actorId, modelPricing, ragEnabled }) {
     metadata: {
       ragEnabled: settings.ragEnabled,
       pricingCount: settings.modelPricing?.length || 0,
+      widgetEnabled: settings.widget?.enabled,
     },
   });
 
   return settings;
+}
+
+async function listPayments(query = {}) {
+  assertDatabaseReady();
+  const { page, limit, skip } = parsePagination(query);
+
+  const filter = {};
+  if (query.status) {
+    filter.status = query.status;
+  }
+  if (query.search) {
+    const regex = new RegExp(sanitizeRegex(query.search.trim()), "i");
+    filter.$or = [{ referenceId: regex }, { utrNumber: regex }];
+  }
+
+  const [items, total] = await Promise.all([
+    PaymentRequest.find(filter)
+      .populate("userId", "name email")
+      .populate("reviewedBy", "name email")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    PaymentRequest.countDocuments(filter),
+  ]);
+
+  return {
+    items,
+    pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 1 },
+  };
+}
+
+async function reviewPayment({ actorId, paymentId, action, rejectionReason = "" }) {
+  assertDatabaseReady();
+  const payment = await PaymentRequest.findById(paymentId);
+  if (!payment) {
+    throw new ApiError(404, "Payment request not found.", "PAYMENT_NOT_FOUND");
+  }
+  if (payment.status !== "pending_verification") {
+    throw new ApiError(
+      400,
+      `Payment has already been processed (${payment.status}).`,
+      "PAYMENT_ALREADY_PROCESSED"
+    );
+  }
+
+  payment.reviewedBy = actorId;
+  payment.reviewedAt = new Date();
+
+  if (action === "approve") {
+    payment.status = "approved";
+    payment.rejectionReason = null;
+    await payment.save();
+
+    const now = new Date();
+    await Workspace.findByIdAndUpdate(payment.workspaceId, {
+      $set: {
+        plan: payment.planId,
+        subscriptionStatus: "active",
+        billingProvider: "qr_upi",
+        cancelAtPeriodEnd: false,
+        currentPeriodStart: now,
+        currentPeriodEnd: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
+      },
+    });
+  } else {
+    payment.status = "rejected";
+    payment.rejectionReason =
+      String(rejectionReason || "").trim().slice(0, 300) ||
+      "Payment UTR could not be verified.";
+    await payment.save();
+  }
+
+  await recordActivity({
+    actorId,
+    action: `payment.${action}d`,
+    targetType: "payment",
+    targetId: String(payment._id),
+    metadata: {
+      referenceId: payment.referenceId,
+      planId: payment.planId,
+      utrNumber: payment.utrNumber,
+    },
+  });
+
+  return PaymentRequest.findById(paymentId)
+    .populate("userId", "name email")
+    .populate("reviewedBy", "name email")
+    .lean();
 }
 
 module.exports = {
@@ -946,6 +1180,8 @@ module.exports = {
   updateUserRole,
   listConversations,
   getConversationDetails,
+  updateConversationHandoff,
+  sendAgentReply,
   deleteConversation,
   deleteConversationMessage,
   listTickets,
@@ -960,4 +1196,6 @@ module.exports = {
   listActivityLogs,
   getSettings,
   updateSettings,
+  listPayments,
+  reviewPayment,
 };

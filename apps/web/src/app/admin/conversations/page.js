@@ -42,6 +42,9 @@ export default function AdminConversationsPage() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [selected, setSelected] = useState(null);
+  const [replyText, setReplyText] = useState("");
+  const [isSendingReply, setIsSendingReply] = useState(false);
+  const [isUpdatingHandoff, setIsUpdatingHandoff] = useState(false);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -78,6 +81,55 @@ export default function AdminConversationsPage() {
       setSelected(details);
     } catch (err) {
       setError(err?.message || "Failed to load conversation messages.");
+    }
+  };
+
+  useEffect(() => {
+    if (!selected?._id) return undefined;
+    const timer = setInterval(async () => {
+      try {
+        const latest = await adminService.getConversationDetails(selected._id);
+        setSelected(latest);
+      } catch {
+        // Ignore transient polling errors
+      }
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [selected?._id]);
+
+  const handleHandoffAction = async (action) => {
+    if (!selected?._id) return;
+    setIsUpdatingHandoff(true);
+    setError(null);
+    try {
+      const updated = await adminService.updateConversationHandoff(
+        selected._id,
+        action
+      );
+      setSelected(updated);
+      await loadConversations();
+    } catch (err) {
+      setError(err?.message || "Failed to update conversation status.");
+    } finally {
+      setIsUpdatingHandoff(false);
+    }
+  };
+
+  const handleSendAgentReply = async (e) => {
+    e.preventDefault();
+    const content = replyText.trim();
+    if (!selected?._id || !content) return;
+    setIsSendingReply(true);
+    setError(null);
+    try {
+      const res = await adminService.sendAgentReply(selected._id, content);
+      setSelected(res.conversation);
+      setReplyText("");
+      await loadConversations();
+    } catch (err) {
+      setError(err?.message || "Failed to send agent reply.");
+    } finally {
+      setIsSendingReply(false);
     }
   };
 
@@ -123,9 +175,19 @@ export default function AdminConversationsPage() {
       label: "Conversation",
       render: (r) => (
         <div>
-          <p className="font-medium truncate max-w-xs">{r.title}</p>
+          <div className="flex items-center gap-1.5">
+            <p className="font-medium truncate max-w-xs">{r.title}</p>
+            {r.source === "widget" && (
+              <span className="rounded border border-[#BFDBFE] bg-[#EFF6FF] px-1.5 py-0.2 text-[10px] font-medium text-[#1D4ED8] dark:border-[#1E3A8A] dark:bg-[#172554]/60 dark:text-[#93C5FD]">
+                Widget
+              </span>
+            )}
+          </div>
           <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
-            {r.userId?.name || "Unknown"} ({r.userId?.email || "—"})
+            {r.source === "widget"
+              ? `Visitor (${r.visitorId || "anonymous"})`
+              : `${r.userId?.name || "Unknown"} (${r.userId?.email || "—"})`}
+            {r.assignedAgent?.name ? ` • Agent: ${r.assignedAgent.name}` : ""}
           </p>
         </div>
       ),
@@ -204,6 +266,8 @@ export default function AdminConversationsPage() {
             className="w-40"
             options={[
               { value: "", label: "All statuses" },
+              { value: "escalated", label: "Escalated" },
+              { value: "agent_assigned", label: "Agent Assigned" },
               { value: "active", label: "Active" },
               { value: "closed", label: "Closed" },
             ]}
@@ -243,31 +307,68 @@ export default function AdminConversationsPage() {
         title={selected?.title || "Conversation"}
         subtitle={
           selected
-            ? `Customer: ${selected.userId?.name || "—"} (${selected.userId?.email || "—"})`
+            ? selected.source === "widget"
+              ? `Website Widget Visitor (${selected.visitorId || "anonymous"})`
+              : `Customer: ${selected.userId?.name || "—"} (${selected.userId?.email || "—"})`
             : ""
         }
         onClose={() => setSelected(null)}
       >
         {selected && (
           <div className="space-y-3">
-            <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-2.5 dark:border-[#1E293B]">
-              <span className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
-                {(selected.messages || []).length} message(s)
-              </span>
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={() =>
-                  setPendingDelete({
-                    type: "conversation",
-                    id: selected._id,
-                    title: "Delete Conversation",
-                    message: `Delete "${selected.title}" and all its messages? This cannot be undone.`,
-                  })
-                }
-              >
-                Delete Conversation
-              </Button>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2.5 dark:border-[#1E293B]">
+              <div className="flex items-center gap-2">
+                <StatusBadge value={selected.status} />
+                <span className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                  {(selected.messages || []).length} message(s)
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {selected.status !== "agent_assigned" && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={isUpdatingHandoff}
+                    onClick={() => handleHandoffAction("take_over")}
+                  >
+                    Take Over
+                  </Button>
+                )}
+                {selected.status !== "active" && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={isUpdatingHandoff}
+                    onClick={() => handleHandoffAction("return_to_ai")}
+                  >
+                    Return to AI
+                  </Button>
+                )}
+                {selected.status !== "closed" && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={isUpdatingHandoff}
+                    onClick={() => handleHandoffAction("close")}
+                  >
+                    Close
+                  </Button>
+                )}
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() =>
+                    setPendingDelete({
+                      type: "conversation",
+                      id: selected._id,
+                      title: "Delete Conversation",
+                      message: `Delete "${selected.title}" and all its messages? This cannot be undone.`,
+                    })
+                  }
+                >
+                  Delete
+                </Button>
+              </div>
             </div>
             {(selected.messages || []).length === 0 ? (
               <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
@@ -280,7 +381,11 @@ export default function AdminConversationsPage() {
                   className="rounded-md border border-[#E5E7EB] p-3 text-xs dark:border-[#1E293B] dark:bg-[#13192B]"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold capitalize">{m.role}</span>
+                    <span className="font-semibold capitalize">
+                      {m.role === "agent"
+                        ? `${m.senderName || "Support Agent"} (Agent)`
+                        : m.role}
+                    </span>
                     <div className="flex items-center gap-1.5">
                       <StatusBadge value={m.status} />
                       <span className="text-[10px] text-[#9CA3AF]">
@@ -337,6 +442,34 @@ export default function AdminConversationsPage() {
                   )}
                 </div>
               ))
+            )}
+
+            {selected.status !== "closed" && (
+              <form
+                onSubmit={handleSendAgentReply}
+                className="space-y-2 border-t border-[#E5E7EB] pt-3 dark:border-[#1E293B]"
+              >
+                <label className="block text-xs font-medium text-[#374151] dark:text-[#CBD5E1]">
+                  Reply as Support Agent
+                </label>
+                <textarea
+                  rows={3}
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  placeholder="Write a direct reply to this customer (pauses AI auto-reply while assigned)..."
+                  className="w-full rounded-md border border-[#E5E7EB] bg-white p-2.5 text-xs text-[#111827] outline-none focus:border-[#2563EB] dark:border-[#1E293B] dark:bg-[#0F172A] dark:text-[#F3F4F6]"
+                />
+                <div className="flex justify-end">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    disabled={isSendingReply || !replyText.trim()}
+                  >
+                    {isSendingReply ? "Sending..." : "Send Agent Reply"}
+                  </Button>
+                </div>
+              </form>
             )}
           </div>
         )}

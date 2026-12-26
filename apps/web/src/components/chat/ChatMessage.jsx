@@ -26,7 +26,8 @@ function deduplicateSources(sources = []) {
 
 export default function ChatMessage({ message }) {
   const isUser = message.role === "user";
-  const isStreaming = !isUser && Boolean(message.isStreaming);
+  const isAgent = message.role === "agent";
+  const isStreaming = !isUser && !isAgent && Boolean(message.isStreaming);
   const isOutOfScopeRejection =
     !isUser &&
     typeof message.content === "string" &&
@@ -66,6 +67,12 @@ export default function ChatMessage({ message }) {
                 }`
           }`}
         >
+          {isAgent && (
+            <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#047857] dark:text-[#6EE7B7]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
+              <span>{message.senderName || "Support Agent"} (Human)</span>
+            </div>
+          )}
           {isUser ? message.content : <MarkdownContent content={message.content} />}
           {isStreaming && (
             <div className="mt-2 flex items-center gap-1.5 border-t border-[#E5E7EB]/70 pt-1.5 text-[11px] font-medium text-[#2563EB] dark:border-[#1E293B] dark:text-[#60A5FA]">

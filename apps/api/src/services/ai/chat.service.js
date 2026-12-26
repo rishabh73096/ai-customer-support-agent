@@ -41,6 +41,34 @@ async function prepareConversationAndContext({
     if (!conversation) {
       throw new ApiError(404, "Conversation not found.", "CONVERSATION_NOT_FOUND");
     }
+    if (conversation.status === "closed") {
+      throw new ApiError(
+        400,
+        "This conversation is closed. Please start a new conversation.",
+        "CONVERSATION_CLOSED"
+      );
+    }
+    if (conversation.status === "agent_assigned") {
+      conversation.lastMessageAt = new Date();
+      const [userMessage] = await Promise.all([
+        Message.create({
+          userId,
+          conversationId: conversation._id,
+          role: "user",
+          content: message,
+          status: "completed",
+        }),
+        conversation.save(),
+      ]);
+      return {
+        conversation,
+        userMessage,
+        handoffActive: true,
+        instructions: null,
+        input: [],
+        sources: [],
+      };
+    }
   } else {
     await usageService.assertUserWithinBudget(userId);
     conversation = await Conversation.create({
@@ -152,7 +180,7 @@ async function prepareConversationAndContext({
 
   const input = [
     ...sanitizedHistory.map((item) => ({
-      role: item.role,
+      role: item.role === "agent" ? "assistant" : item.role,
       content: item.content,
     })),
     {
@@ -166,6 +194,7 @@ async function prepareConversationAndContext({
   return {
     conversation,
     userMessage,
+    handoffActive: false,
     instructions: promptService.getSystemInstructions(),
     input,
     sources,
@@ -173,13 +202,22 @@ async function prepareConversationAndContext({
 }
 
 async function sendMessage({ userId, conversationId, message, documentId }) {
-  const { conversation, userMessage, instructions, input, sources } =
+  const { conversation, userMessage, handoffActive, instructions, input, sources } =
     await prepareConversationAndContext({
       userId,
       conversationId,
       message,
       documentId,
     });
+
+  if (handoffActive) {
+    return {
+      conversationId: conversation._id.toString(),
+      userMessage,
+      assistantMessage: null,
+      handoffActive: true,
+    };
+  }
 
   try {
     const { text: replyText, toolRecords, usage } =
@@ -257,7 +295,7 @@ async function streamMessage({
   onDelta,
   onComplete,
 }) {
-  const { conversation, userMessage, instructions, input, sources } =
+  const { conversation, userMessage, handoffActive, instructions, input, sources } =
     await prepareConversationAndContext({
       userId,
       conversationId,
@@ -269,7 +307,18 @@ async function streamMessage({
   onStart?.({
     conversationId: conversation._id.toString(),
     userMessage,
+    handoffActive,
   });
+
+  if (handoffActive) {
+    onComplete?.({
+      conversationId: conversation._id.toString(),
+      userMessage,
+      assistantMessage: null,
+      handoffActive: true,
+    });
+    return;
+  }
 
   const stream = await openaiService.createResponseStream({
     instructions,

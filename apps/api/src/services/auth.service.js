@@ -4,6 +4,7 @@ const jwt = require("jsonwebtoken");
 const env = require("../config/env");
 const { isDatabaseConnected } = require("../config/db");
 const User = require("../models/User");
+const Workspace = require("../models/Workspace");
 const RefreshToken = require("../models/RefreshToken");
 const ApiError = require("../utils/ApiError");
 const logger = require("../utils/logger");
@@ -113,6 +114,18 @@ async function register({ name, email, password }) {
     role: "customer",
     isActive: true,
   });
+
+  // Activate any pending workspace seat invites for this email
+  await Workspace.updateMany(
+    { "members.email": normalizedEmail, "members.status": "pending" },
+    {
+      $set: {
+        "members.$.userId": user._id,
+        "members.$.status": "active",
+        "members.$.joinedAt": new Date(),
+      },
+    }
+  ).catch(() => {});
 
   return issueSession(user);
 }

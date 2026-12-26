@@ -71,6 +71,33 @@ async function getConversationDetails(req, res, next) {
   }
 }
 
+async function updateConversationHandoff(req, res, next) {
+  try {
+    const data = await adminService.updateConversationHandoff({
+      actorId: req.user.id,
+      conversationId: req.params.id,
+      action: req.validatedBody.action,
+    });
+    return res.status(200).json({ success: true, data });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function sendAgentReply(req, res, next) {
+  try {
+    const data = await adminService.sendAgentReply({
+      actorId: req.user.id,
+      actorName: req.user.name,
+      conversationId: req.params.id,
+      content: req.validatedBody.content,
+    });
+    return res.status(201).json({ success: true, data });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 async function deleteConversation(req, res, next) {
   try {
     const data = await adminService.deleteConversation({
@@ -225,6 +252,29 @@ async function updateSettings(req, res, next) {
   }
 }
 
+async function listPayments(req, res, next) {
+  try {
+    const data = await adminService.listPayments(req.query);
+    return res.status(200).json({ success: true, data });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function reviewPayment(req, res, next) {
+  try {
+    const data = await adminService.reviewPayment({
+      actorId: req.user.id,
+      paymentId: req.params.id,
+      action: req.validatedBody.action,
+      rejectionReason: req.validatedBody.rejectionReason,
+    });
+    return res.status(200).json({ success: true, data });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   getDashboard,
   listUsers,
@@ -233,6 +283,8 @@ module.exports = {
   updateUserRole,
   listConversations,
   getConversationDetails,
+  updateConversationHandoff,
+  sendAgentReply,
   deleteConversation,
   deleteConversationMessage,
   listTickets,
@@ -247,4 +299,6 @@ module.exports = {
   listActivityLogs,
   getSettings,
   updateSettings,
+  listPayments,
+  reviewPayment,
 };

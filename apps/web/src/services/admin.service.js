@@ -52,6 +52,16 @@ export const adminService = {
   listConversations: (params) =>
     requestAdmin(`/conversations${buildQuery(params)}`),
   getConversationDetails: (id) => requestAdmin(`/conversations/${id}`),
+  updateConversationHandoff: (id, action) =>
+    requestAdmin(`/conversations/${id}/handoff`, {
+      method: "PATCH",
+      body: { action },
+    }),
+  sendAgentReply: (id, content) =>
+    requestAdmin(`/conversations/${id}/reply`, {
+      method: "POST",
+      body: { content },
+    }),
   deleteConversation: (id) =>
     requestAdmin(`/conversations/${id}`, { method: "DELETE" }),
   deleteConversationMessage: (conversationId, messageId) =>
@@ -77,4 +87,7 @@ export const adminService = {
   getSettings: () => requestAdmin("/settings"),
   updateSettings: (payload) =>
     requestAdmin("/settings", { method: "PATCH", body: payload }),
+  listPayments: (params) => requestAdmin(`/payments${buildQuery(params)}`),
+  reviewPayment: (id, payload) =>
+    requestAdmin(`/payments/${id}/review`, { method: "PATCH", body: payload }),
 };

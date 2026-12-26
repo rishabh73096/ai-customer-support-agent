@@ -45,8 +45,25 @@ async function remove(req, res, next) {
   }
 }
 
+async function requestHandoff(req, res, next) {
+  try {
+    const data = await conversationService.requestHandoff(
+      req.params.id,
+      req.user.id,
+      req.validatedBody?.reason || ""
+    );
+    return res.status(200).json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   list,
   getById,
   remove,
+  requestHandoff,
 };

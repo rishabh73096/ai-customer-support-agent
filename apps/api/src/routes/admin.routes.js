@@ -48,6 +48,20 @@ const ticketNoteSchema = z.object({
 
 const updateSettingsSchema = z.object({
   ragEnabled: z.boolean().optional(),
+  regenerateWidgetKey: z.boolean().optional(),
+  widget: z
+    .object({
+      enabled: z.boolean().optional(),
+      brandName: z.string().trim().min(1).max(60).optional(),
+      welcomeMessage: z.string().trim().min(1).max(240).optional(),
+      accentColor: z
+        .string()
+        .trim()
+        .regex(/^#[0-9A-Fa-f]{6}$/, "Invalid hex color.")
+        .optional(),
+      allowedDomains: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
+    })
+    .optional(),
   modelPricing: z
     .array(
       z.object({
@@ -57,6 +71,23 @@ const updateSettingsSchema = z.object({
       })
     )
     .optional(),
+});
+
+const conversationHandoffSchema = z.object({
+  action: z.enum(["take_over", "return_to_ai", "close"]),
+});
+
+const agentReplySchema = z.object({
+  content: z
+    .string({ required_error: "Reply content is required." })
+    .trim()
+    .min(1, "Reply cannot be empty.")
+    .max(4000, "Reply must not exceed 4000 characters."),
+});
+
+const reviewPaymentSchema = z.object({
+  action: z.enum(["approve", "reject"]),
+  rejectionReason: z.string().trim().max(300).optional(),
 });
 
 router.use(authenticate);
@@ -103,6 +134,20 @@ router.get(
   requireRoles("admin", "support_agent"),
   validateObjectId("id"),
   adminController.getConversationDetails
+);
+router.patch(
+  "/conversations/:id/handoff",
+  requireRoles("admin", "support_agent"),
+  validateObjectId("id"),
+  validateBody(conversationHandoffSchema),
+  adminController.updateConversationHandoff
+);
+router.post(
+  "/conversations/:id/reply",
+  requireRoles("admin", "support_agent"),
+  validateObjectId("id"),
+  validateBody(agentReplySchema),
+  adminController.sendAgentReply
 );
 router.delete(
   "/conversations/:id",
@@ -183,6 +228,16 @@ router.patch(
   requireRoles("admin"),
   validateBody(updateSettingsSchema),
   adminController.updateSettings
+);
+
+// QR Payments Verification (admin only)
+router.get("/payments", requireRoles("admin"), adminController.listPayments);
+router.patch(
+  "/payments/:id/review",
+  requireRoles("admin"),
+  validateObjectId("id"),
+  validateBody(reviewPaymentSchema),
+  adminController.reviewPayment
 );
 
 module.exports = router;

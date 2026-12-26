@@ -44,7 +44,10 @@ export default function ChatLayout() {
     updateMessageContent,
     finalizeAssistantMessage,
     removeMessageById,
+    requestHandoff,
   } = useConversations({ enabled: isAuthenticated });
+
+  const [isRequestingHandoff, setIsRequestingHandoff] = useState(false);
 
   const {
     isStreaming,
@@ -193,6 +196,24 @@ export default function ChatLayout() {
         <main className="flex min-w-0 flex-1 flex-col bg-[#F6F7FB] dark:bg-[#0B0F19]">
           <ChatHeader
             title={activeConversation?.title}
+            conversationStatus={activeConversation?.status}
+            canRequestHandoff={
+              Boolean(activeConversation?.id) &&
+              activeConversation?.status === "active" &&
+              displayedMessages.length > 0
+            }
+            isRequestingHandoff={isRequestingHandoff}
+            onRequestHandoff={async () => {
+              if (!activeConversation?.id) return;
+              setIsRequestingHandoff(true);
+              try {
+                await requestHandoff(activeConversation.id);
+              } catch (err) {
+                setDocUploadError(err?.message || "Failed to connect to a human agent.");
+              } finally {
+                setIsRequestingHandoff(false);
+              }
+            }}
             isOffline={Boolean(listError)}
             isDark={isDark}
             onToggleTheme={toggleTheme}

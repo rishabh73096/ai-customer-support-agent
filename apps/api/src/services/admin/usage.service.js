@@ -1,38 +1,73 @@
 const mongoose = require("mongoose");
 const env = require("../../config/env");
+const { getPlanConfig } = require("../../config/plans");
 const AiUsageLog = require("../../models/AiUsageLog");
 const AdminSettings = require("../../models/AdminSettings");
+const Workspace = require("../../models/Workspace");
 const ApiError = require("../../utils/ApiError");
 const logger = require("../../utils/logger");
 
 async function assertUserWithinBudget(userId) {
   if (!userId) return;
-  const reqLimit = env.aiDailyUserRequestLimit;
-  const tokenLimit = env.aiDailyUserTokenLimit;
-  if (reqLimit === 0 && tokenLimit === 0) return;
+
+  const objectUserId =
+    typeof userId === "string" && mongoose.Types.ObjectId.isValid(userId)
+      ? new mongoose.Types.ObjectId(userId)
+      : userId;
+
+  const workspace = await Workspace.findOne({ ownerId: objectUserId })
+    .select("plan subscriptionStatus currentPeriodStart")
+    .lean()
+    .catch(() => null);
+
+  const planConfig = getPlanConfig(workspace?.plan || "free");
+  const startOfMonth = new Date();
+  startOfMonth.setUTCDate(1);
+  startOfMonth.setUTCHours(0, 0, 0, 0);
+  const periodStart =
+    workspace?.currentPeriodStart && workspace.currentPeriodStart > startOfMonth
+      ? workspace.currentPeriodStart
+      : startOfMonth;
 
   const startOfDay = new Date();
   startOfDay.setUTCHours(0, 0, 0, 0);
 
-  let agg;
+  let monthlyAgg;
+  let dailyAgg;
   try {
-    agg = await AiUsageLog.aggregate([
-      {
-        $match: {
-          userId:
-            typeof userId === "string" && mongoose.Types.ObjectId.isValid(userId)
-              ? new mongoose.Types.ObjectId(userId)
-              : userId,
-          createdAt: { $gte: startOfDay },
+    [monthlyAgg, dailyAgg] = await Promise.all([
+      AiUsageLog.aggregate([
+        {
+          $match: {
+            userId: objectUserId,
+            createdAt: { $gte: periodStart },
+          },
         },
-      },
-      {
-        $group: {
-          _id: null,
-          requests: { $sum: 1 },
-          tokens: { $sum: { $ifNull: ["$totalTokens", 0] } },
+        {
+          $group: {
+            _id: null,
+            requests: { $sum: 1 },
+            tokens: { $sum: { $ifNull: ["$totalTokens", 0] } },
+          },
         },
-      },
+      ]),
+      env.aiDailyUserRequestLimit > 0 || env.aiDailyUserTokenLimit > 0
+        ? AiUsageLog.aggregate([
+            {
+              $match: {
+                userId: objectUserId,
+                createdAt: { $gte: startOfDay },
+              },
+            },
+            {
+              $group: {
+                _id: null,
+                requests: { $sum: 1 },
+                tokens: { $sum: { $ifNull: ["$totalTokens", 0] } },
+              },
+            },
+          ])
+        : Promise.resolve([{ requests: 0, tokens: 0 }]),
     ]);
   } catch (err) {
     logger.error("AI usage budget verification failed", {
@@ -46,16 +81,34 @@ async function assertUserWithinBudget(userId) {
     );
   }
 
-  const used = agg[0] || { requests: 0, tokens: 0 };
+  const usedMonth = monthlyAgg[0] || { requests: 0, tokens: 0 };
+  if (usedMonth.requests >= planConfig.limits.maxMonthlyMessages) {
+    throw new ApiError(
+      429,
+      `Monthly AI message limit (${planConfig.limits.maxMonthlyMessages}) reached on the ${planConfig.name} plan. Upgrade your plan in Settings to continue.`,
+      "PLAN_LIMIT_EXCEEDED"
+    );
+  }
+  if (usedMonth.tokens >= planConfig.limits.maxMonthlyTokens) {
+    throw new ApiError(
+      429,
+      `Monthly AI token limit (${planConfig.limits.maxMonthlyTokens.toLocaleString()}) reached on the ${planConfig.name} plan. Upgrade your plan in Settings to continue.`,
+      "PLAN_LIMIT_EXCEEDED"
+    );
+  }
 
-  if (reqLimit > 0 && used.requests >= reqLimit) {
+  const reqLimit = env.aiDailyUserRequestLimit;
+  const tokenLimit = env.aiDailyUserTokenLimit;
+  const usedDay = dailyAgg[0] || { requests: 0, tokens: 0 };
+
+  if (reqLimit > 0 && usedDay.requests >= reqLimit) {
     throw new ApiError(
       429,
       "Daily AI request limit reached. Please try again tomorrow.",
       "AI_BUDGET_EXCEEDED"
     );
   }
-  if (tokenLimit > 0 && used.tokens >= tokenLimit) {
+  if (tokenLimit > 0 && usedDay.tokens >= tokenLimit) {
     throw new ApiError(
       429,
       "Daily AI token budget reached. Please try again tomorrow.",

@@ -1,6 +1,8 @@
 const crypto = require("crypto");
 const path = require("path");
 const env = require("../../config/env");
+const { getPlanConfig } = require("../../config/plans");
+const Workspace = require("../../models/Workspace");
 const { isDatabaseConnected } = require("../../config/db");
 const KnowledgeDocument = require("../../models/KnowledgeDocument");
 const KnowledgeChunk = require("../../models/KnowledgeChunk");
@@ -44,6 +46,19 @@ async function ingestDocument({ userId, buffer, originalName, mimeType, sizeByte
 
   if (!userId) {
     throw new ApiError(401, "Authentication required.", "UNAUTHORIZED");
+  }
+
+  const [workspace, docCount] = await Promise.all([
+    Workspace.findOne({ ownerId: userId }).select("plan").lean().catch(() => null),
+    KnowledgeDocument.countDocuments({ userId }),
+  ]);
+  const planConfig = getPlanConfig(workspace?.plan || "free");
+  if (docCount >= planConfig.limits.maxDocuments) {
+    throw new ApiError(
+      403,
+      `Document limit reached (${docCount}/${planConfig.limits.maxDocuments} on ${planConfig.name} plan). Upgrade your plan in Settings to upload more documents.`,
+      "PLAN_LIMIT_EXCEEDED"
+    );
   }
 
   const fileType = detectFileType(originalName, mimeType);

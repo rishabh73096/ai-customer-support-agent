@@ -25,7 +25,8 @@ const messageSchema = new mongoose.Schema(
     userId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      required: true,
+      required: false,
+      default: null,
       index: true,
     },
     conversationId: {
@@ -36,8 +37,14 @@ const messageSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ["user", "assistant"],
+      enum: ["user", "assistant", "agent"],
       required: true,
+    },
+    senderName: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: null,
     },
     content: {
       type: String,

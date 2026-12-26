@@ -9,10 +9,20 @@ export default function ThemeToggle({
 }) {
   const label = isDark ? "Switch to light mode" : "Switch to dark mode";
 
-  const styleClasses =
+  const containerClasses =
     variant === "landing"
-      ? "border border-white/20 bg-white/10 text-white hover:bg-white/20 focus-visible:ring-[#60A5FA]"
-      : "border border-[#E5E7EB] bg-white text-[#4B5563] hover:bg-[#F3F4F6] hover:text-[#111827] dark:border-[#1E293B] dark:bg-[#13192B] dark:text-[#CBD5E1] dark:hover:bg-[#1E293B] dark:hover:text-white focus-visible:ring-[#2563EB]";
+      ? "border border-white/20 bg-white/10 focus-visible:ring-[#60A5FA]"
+      : "border border-[#E5E7EB] bg-[#F3F4F6] dark:border-[#1E293B] dark:bg-[#0F172A] focus-visible:ring-[#2563EB]";
+
+  const activeClasses =
+    variant === "landing"
+      ? "bg-white text-[#111827]"
+      : "bg-[#2563EB] text-white";
+
+  const inactiveClasses =
+    variant === "landing"
+      ? "text-white/75"
+      : "text-[#6B7280] dark:text-[#94A3B8]";
 
   return (
     <button
@@ -20,13 +30,22 @@ export default function ThemeToggle({
       onClick={onToggle}
       aria-label={label}
       title={label}
-      className={`inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 ${styleClasses}`}
+      className={`inline-flex items-center gap-0.5 rounded-full p-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 ${containerClasses}`}
     >
-      {isDark ? (
+      <span
+        className={`inline-flex h-6 w-6 items-center justify-center rounded-full transition-colors ${
+          !isDark ? activeClasses : inactiveClasses
+        }`}
+      >
         <SunIcon className="h-3.5 w-3.5" />
-      ) : (
+      </span>
+      <span
+        className={`inline-flex h-6 w-6 items-center justify-center rounded-full transition-colors ${
+          isDark ? activeClasses : inactiveClasses
+        }`}
+      >
         <MoonIcon className="h-3.5 w-3.5" />
-      )}
+      </span>
     </button>
   );
 }

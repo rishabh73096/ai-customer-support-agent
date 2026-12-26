@@ -107,6 +107,17 @@ const env = {
   s3ForcePathStyle:
     String(process.env.S3_FORCE_PATH_STYLE || "").toLowerCase() === "true",
   s3Prefix: (process.env.S3_PREFIX || "knowledge/").trim(),
+  upiId: (process.env.UPI_ID || "risho@upi").trim(),
+  upiPayeeName: (process.env.UPI_PAYEE_NAME || "Risho Support SaaS").trim(),
+  stripeSecretKey: (process.env.STRIPE_SECRET_KEY || "").trim(),
+  stripeWebhookSecret: (process.env.STRIPE_WEBHOOK_SECRET || "").trim(),
+  stripePriceStarter: (process.env.STRIPE_PRICE_STARTER || "").trim(),
+  stripePricePro: (process.env.STRIPE_PRICE_PRO || "").trim(),
+  razorpayKeyId: (process.env.RAZORPAY_KEY_ID || "").trim(),
+  razorpayKeySecret: (process.env.RAZORPAY_KEY_SECRET || "").trim(),
+  razorpayWebhookSecret: (process.env.RAZORPAY_WEBHOOK_SECRET || "").trim(),
+  razorpayPlanStarter: (process.env.RAZORPAY_PLAN_STARTER || "").trim(),
+  razorpayPlanPro: (process.env.RAZORPAY_PLAN_PRO || "").trim(),
   logLevel: (process.env.LOG_LEVEL || "info").trim().toLowerCase(),
 };
 

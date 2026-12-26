@@ -5,6 +5,7 @@ import {
   deleteConversationById,
   fetchConversationById,
   fetchConversations,
+  requestConversationHandoff,
 } from "@/services/conversation.service";
 import {
   clearStoredConversations,
@@ -252,6 +253,7 @@ export function useConversations({ enabled = true } = {}) {
 
   const finalizeAssistantMessage = useCallback(
     (conversationId, tempAssistantId, serverAssistantMessage) => {
+      if (!serverAssistantMessage) return;
       setConversations((prev) =>
         prev.map((conv) => {
           if (conv.id !== conversationId) return conv;
@@ -301,6 +303,58 @@ export function useConversations({ enabled = true } = {}) {
     );
   }, []);
 
+  const requestHandoff = useCallback(async (conversationId) => {
+    if (!conversationId) return;
+    const result = await requestConversationHandoff(conversationId);
+    setConversations((prev) =>
+      prev.map((conv) => {
+        if (conv.id !== conversationId) return conv;
+        const existing = Array.isArray(conv.messages) ? conv.messages : [];
+        const hasNotice =
+          result.noticeMessage &&
+          existing.some((m) => m.id === result.noticeMessage.id);
+        return {
+          ...conv,
+          status: result.conversation?.status || "escalated",
+          messages:
+            result.noticeMessage && !hasNotice
+              ? [...existing, result.noticeMessage]
+              : existing,
+        };
+      })
+    );
+  }, []);
+
+  useEffect(() => {
+    const status = activeConversation?.status;
+    const convId = activeConversation?.id;
+    if (!convId || (status !== "escalated" && status !== "agent_assigned")) {
+      return undefined;
+    }
+
+    const timer = setInterval(async () => {
+      try {
+        const latest = await fetchConversationById(convId);
+        setConversations((prev) =>
+          prev.map((c) =>
+            c.id === convId
+              ? {
+                  ...c,
+                  status: latest.status,
+                  messages: latest.messages,
+                  lastMessageAt: latest.lastMessageAt,
+                }
+              : c
+          )
+        );
+      } catch {
+        // Ignore transient polling errors
+      }
+    }, 4000);
+
+    return () => clearInterval(timer);
+  }, [activeConversation?.id, activeConversation?.status]);
+
   return {
     conversations,
     filteredConversations,
@@ -323,5 +377,6 @@ export function useConversations({ enabled = true } = {}) {
     updateMessageContent,
     finalizeAssistantMessage,
     removeMessageById,
+    requestHandoff,
   };
 }

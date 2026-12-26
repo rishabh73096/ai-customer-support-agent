@@ -6,6 +6,10 @@ import { MenuIcon } from "@/components/ui/Icons";
 
 export default function ChatHeader({
   title,
+  conversationStatus,
+  canRequestHandoff = false,
+  isRequestingHandoff = false,
+  onRequestHandoff,
   isOffline = false,
   isDark = false,
   onToggleTheme,
@@ -29,6 +33,27 @@ export default function ChatHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
+        {conversationStatus === "agent_assigned" ? (
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-medium text-[#1D4ED8] dark:border-[#1E3A8A] dark:bg-[#172554]/60 dark:text-[#93C5FD]">
+            Live Agent
+          </span>
+        ) : conversationStatus === "escalated" ? (
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 text-[11px] font-medium text-[#B45309] dark:border-[#78350F] dark:bg-[#451A03]/60 dark:text-[#FCD34D]">
+            Agent Queue
+          </span>
+        ) : (
+          canRequestHandoff && (
+            <button
+              type="button"
+              disabled={isRequestingHandoff}
+              onClick={onRequestHandoff}
+              className="inline-flex shrink-0 items-center rounded-md border border-[#E5E7EB] bg-white px-2 py-1 text-[11px] font-medium text-[#374151] transition-colors hover:bg-[#F3F4F6] disabled:opacity-50 dark:border-[#1E293B] dark:bg-[#13192B] dark:text-[#CBD5E1] dark:hover:bg-[#1E293B]"
+            >
+              {isRequestingHandoff ? "Connecting..." : "Talk to human"}
+            </button>
+          )
+        )}
+
         <ThemeToggle
           isDark={isDark}
           onToggle={onToggleTheme}

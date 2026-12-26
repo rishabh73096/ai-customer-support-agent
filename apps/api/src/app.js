@@ -9,6 +9,10 @@ const chatRoutes = require("./routes/chat.routes");
 const conversationRoutes = require("./routes/conversation.routes");
 const knowledgeRoutes = require("./routes/knowledge.routes");
 const adminRoutes = require("./routes/admin.routes");
+const widgetRoutes = require("./routes/widget.routes");
+const workspaceRoutes = require("./routes/workspace.routes");
+// Stripe/Razorpay webhook route commented out while QR/UPI payment is active
+// const billingWebhookRoutes = require("./routes/billingWebhook.routes");
 const { requestLogger } = require("./middleware/requestLogger");
 const { sanitizeRequest } = require("./middleware/sanitize");
 const { notFoundHandler, errorHandler } = require("./middleware/errorHandler");
@@ -23,6 +27,17 @@ app.use(
   helmet({
     crossOriginResourcePolicy: { policy: "cross-origin" },
   })
+);
+app.use(
+  "/api/widget",
+  cors({
+    origin: "*",
+    methods: ["GET", "POST", "OPTIONS"],
+    allowedHeaders: ["Content-Type"],
+  }),
+  express.json({ limit: "64kb" }),
+  sanitizeRequest,
+  widgetRoutes
 );
 app.use(
   cors({
@@ -40,6 +55,7 @@ app.use(
   })
 );
 app.use(cookieParser());
+// app.use("/api/billing", billingWebhookRoutes);
 app.use(express.json({ limit: "64kb" }));
 app.use(sanitizeRequest);
 app.use(requestLogger);
@@ -84,6 +100,7 @@ app.use("/api/chat", chatRoutes);
 app.use("/api/conversations", conversationRoutes);
 app.use("/api/knowledge", knowledgeRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/workspace", workspaceRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
