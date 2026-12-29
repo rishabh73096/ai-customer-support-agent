@@ -65,8 +65,10 @@ export default function SupportLanding({
   onToggleTheme,
 }) {
   const [query, setQuery] = useState("");
+  const [copiedSnippet, setCopiedSnippet] = useState(false);
 
   const trimmed = query.trim();
+  const sampleSnippet = `<script src="https://ai-support-rose.vercel.app/widget.js" data-key="risho_pk_your_key" data-api-url="https://your-api-domain/api" defer></script>`;
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -135,15 +137,15 @@ export default function SupportLanding({
             <span>Risho Support Desk • Instant AI Assistance</span>
           </div>
 
-          <h1 className="max-w-xl text-3xl font-semibold tracking-tight text-white sm:text-4xl sm:leading-[1.15]">
-            Ask anything.
+          <h1 className="max-w-2xl text-3xl font-semibold tracking-tight text-white sm:text-4xl sm:leading-[1.15]">
+            Automate your customer
             <br />
-            Get instant support.
+            support with AI agents
           </h1>
 
-          <p className="mt-3 max-w-md text-xs leading-relaxed text-[#DBEAFE]/90 sm:text-sm">
-            Search your question about uploaded documents or support tickets to
-            start a live conversation.
+          <p className="mt-3 max-w-lg text-xs leading-relaxed text-[#DBEAFE]/90 sm:text-sm">
+            Train an AI support agent on your PDFs and policies, embed it on
+            your website in one line, and hand off complex chats to your team.
           </p>
 
           <form
@@ -251,20 +253,46 @@ export default function SupportLanding({
               {/* Bento 2: Embeddable script */}
               <article className="flex flex-col justify-between rounded-lg border border-[#E5E7EB] bg-white p-5 dark:border-[#1E293B] dark:bg-[#13192B]">
                 <div>
-                  <span className="text-[11px] font-medium text-[#2563EB] dark:text-[#60A5FA]">
-                    02 / Website Widget
-                  </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium text-[#2563EB] dark:text-[#60A5FA]">
+                      02 / Deploy Your AI Agent
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(sampleSnippet);
+                        setCopiedSnippet(true);
+                        setTimeout(() => setCopiedSnippet(false), 2000);
+                      }}
+                      className="rounded border border-[#E5E7EB] px-2 py-0.5 text-[10px] font-medium text-[#374151] hover:bg-[#F3F4F6] dark:border-[#1E293B] dark:text-[#CBD5E1] dark:hover:bg-[#1E293B]"
+                    >
+                      {copiedSnippet ? "Copied" : "Copy"}
+                    </button>
+                  </div>
                   <h3 className="mt-1 text-sm font-semibold">
-                    One-line embed for any site
+                    One-line agent snippet for any site
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-[#4B5563] dark:text-[#94A3B8]">
                     Every registered workspace gets a unique public key and
                     isolated Shadow DOM chat widget.
                   </p>
                 </div>
-                <pre className="mt-4 overflow-x-auto rounded border border-[#E5E7EB] bg-[#F6F7FB] p-2.5 font-mono text-[10px] leading-relaxed text-[#111827] dark:border-[#1E293B] dark:bg-[#0F172A] dark:text-[#CBD5E1]">
-                  {`<script\n  src="/widget.js"\n  data-key="risho_pk_..."\n  defer\n></script>`}
-                </pre>
+                <div className="mt-4 space-y-2">
+                  <pre className="overflow-x-auto rounded border border-[#E5E7EB] bg-[#F6F7FB] p-2.5 font-mono text-[10px] leading-relaxed text-[#111827] dark:border-[#1E293B] dark:bg-[#0F172A] dark:text-[#CBD5E1]">
+                    {`<script\n  src="/widget.js"\n  data-key="risho_pk_..."\n  data-api-url=".../api"\n  defer\n></script>`}
+                  </pre>
+                  <Link
+                    href={isAuthenticated ? "/settings" : "/register"}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2563EB] hover:underline dark:text-[#60A5FA]"
+                  >
+                    <span>
+                      {isAuthenticated
+                        ? "Open Workspace & Copy Live Key"
+                        : "Create Free Account to Get Your Key"}
+                    </span>
+                    <ArrowRightIcon className="h-3 w-3" />
+                  </Link>
+                </div>
               </article>
 
               {/* Bento 3: Human handoff */}
